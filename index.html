@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Private School Association (PSA) Bara, Khyber — Sports Management Portal</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style id="dynamicPrintStyle"></style>
+  <style>
+    :root { --psa-primary:#047857; --psa-primary-hover:#065f46; --psa-sidebar-bg:#064e3b; --psa-sidebar-text:#ecfdf5; --psa-accent:#10b981; }
+    body { font-family:'Inter',system-ui,-apple-system,sans-serif; background:#f1f5f9; color:#0f172a; }
+    .psa-btn-primary { background:var(--psa-primary); color:#fff; transition:all .15s; }
+    .psa-btn-primary:hover:not(:disabled) { background:var(--psa-primary-hover); }
+    .psa-btn-primary:disabled { opacity:.6; cursor:not-allowed; }
+    .psa-sidebar { background:var(--psa-sidebar-bg); color:var(--psa-sidebar-text); transition:width .2s ease, transform .2s ease; }
+    .psa-text-primary { color:var(--psa-primary); }
+    .psa-ring-focus:focus { outline:none; border-color:var(--psa-primary); box-shadow:0 0 0 3px color-mix(in srgb,var(--psa-primary) 20%,transparent); }
+
+    #appSidebar.sidebar-collapsed { width:4.75rem; }
+    #appSidebar.sidebar-collapsed .nav-label,
+    #appSidebar.sidebar-collapsed .brand-text,
+    #appSidebar.sidebar-collapsed .theme-label { display:none; }
+    #appSidebar.sidebar-collapsed .nav-btn { justify-content:center; padding-left:0; padding-right:0; }
+
+    @keyframes popIn { 0% { opacity:0; transform:scale(0.88); } 100% { opacity:1; transform:scale(1); } }
+    .animate-pop-in { animation:popIn .2s ease-out forwards; }
+
+    .psa-report-content table, .psa-report-content th, .psa-report-content td {
+      border:1px solid #000 !important;
+      border-collapse:collapse !important;
+    }
+
+    #dedicatedPrintArea { display:none; }
+    @media print {
+      body > *:not(#dedicatedPrintArea) { display:none !important; }
+      #dedicatedPrintArea { display:block !important; background:#fff !important; color:#000 !important; width:100% !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- GLOBAL PSA LOADER -->
+  <div id="psaLoader" class="fixed inset-0 z-[100] hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center">
+    <div class="bg-white rounded-3xl p-7 shadow-2xl flex flex-col items-center gap-3 animate-pop-in border">
+      <div class="relative w-20 h-20 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full border-4 border-emerald-100 border-t-emerald-600 animate-spin"></div>
+        <div class="w-14 h-14 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-black text-lg tracking-wider flex items-center justify-center shadow-inner">PSA</div>
+      </div>
+      <div id="psaLoaderText" class="text-xs font-bold text-slate-700">Processing...</div>
+    </div>
+  </div>
+
+  <!-- CENTER POPUP -->
+  <div id="centerPopupModal" class="fixed inset-0 z-[95] hidden bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border p-6 text-center space-y-4 animate-pop-in">
+      <div id="centerPopupIconWrap" class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center"></div>
+      <div><h3 id="centerPopupTitle" class="text-lg font-bold">Notice</h3><p id="centerPopupMsg" class="text-xs sm:text-sm text-slate-600 mt-1"></p></div>
+      <button onclick="closeCenterPopup()" class="psa-btn-primary w-full py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2"><i data-lucide="check" class="w-4 h-4"></i>OK</button>
+    </div>
+  </div>
+
+  <!-- CENTER CONFIRM -->
+  <div id="centerConfirmModal" class="fixed inset-0 z-[95] hidden bg-slate-900/55 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border p-6 text-center space-y-4 animate-pop-in">
+      <div class="w-14 h-14 rounded-2xl mx-auto bg-rose-100 text-rose-600 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-7 h-7"></i></div>
+      <div><h3 id="confirmPopupTitle" class="text-lg font-bold">Confirm Action</h3><p id="confirmPopupMsg" class="text-xs sm:text-sm text-slate-600 mt-1"></p></div>
+      <div class="flex gap-2">
+        <button onclick="resolveConfirmPopup(false)" class="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 inline-flex items-center justify-center gap-1"><i data-lucide="x" class="w-4 h-4"></i>Cancel</button>
+        <button onclick="resolveConfirmPopup(true)" class="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center justify-center gap-1"><i data-lucide="trash-2" class="w-4 h-4"></i>Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 1: LOGIN & PASSWORD RECOVERY -->
+  <div id="authView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-50 via-sky-50 to-indigo-100">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border overflow-hidden">
+      <div class="psa-sidebar px-6 py-6 text-center">
+        <img src="https://qgmmrecnkwpcedsltdzl.supabase.co/storage/v1/object/public/PSA%20Documnets/PSA%20Logo.jpeg" class="w-20 h-20 rounded-2xl object-cover bg-white p-1 mx-auto shadow-md" />
+        <h1 class="mt-3 text-base sm:text-lg font-bold">Private School Association (PSA) Bara, Khyber</h1>
+        <p class="text-xs opacity-80 mt-1">Sports Management & Tournament Administration Portal</p>
+      </div>
+      <div class="p-6 sm:p-8 space-y-5">
+        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+          <div><h2 class="text-lg font-bold">Portal Sign In</h2><p class="text-xs text-slate-500">Enter your school or administrator credentials</p></div>
+          <div><label class="block text-xs font-semibold mb-1">Email Address</label><div class="relative"><i data-lucide="mail" class="w-4 h-4 text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2"></i><input id="loginEmail" type="email" required autocomplete="email" placeholder="email@school.com" class="psa-ring-focus w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-300" /></div></div>
+          <div><label class="block text-xs font-semibold mb-1">Password</label><div class="relative"><i data-lucide="lock" class="w-4 h-4 text-indigo-600 absolute left-3.5 top-1/2 -translate-y-1/2"></i><input id="loginPassword" type="password" required autocomplete="current-password" placeholder="••••••••" class="psa-ring-focus w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border border-slate-300" /><button type="button" onclick="togglePasswordField('loginPassword',this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><i data-lucide="eye" class="w-4 h-4"></i></button></div></div>
+          <div class="flex items-center justify-between text-xs">
+            <label class="inline-flex items-center gap-2 cursor-pointer"><input id="rememberMeCheckbox" type="checkbox" class="rounded border-slate-300" /><span>Remember Me</span></label>
+            <button type="button" onclick="switchAuthSubView('forgot')" class="font-semibold text-indigo-600 hover:underline inline-flex items-center gap-1"><i data-lucide="help-circle" class="w-3.5 h-3.5"></i>Forgot Password?</button>
+          </div>
+          <button type="submit" class="psa-btn-primary w-full py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-md"><i data-lucide="log-in" class="w-4 h-4"></i><span>Login to Portal</span></button>
+        </form>
+
+        <form id="forgotForm" onsubmit="handleForgotPassword(event)" class="hidden space-y-4">
+          <div><h2 class="text-lg font-bold">Password Recovery</h2><p class="text-xs text-slate-500">Enter your registered email address to receive password recovery instructions.</p></div>
+          <div class="relative"><i data-lucide="mail" class="w-4 h-4 text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2"></i><input id="forgotEmail" type="email" required placeholder="registered@school.com" class="psa-ring-focus w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border" /></div>
+          <button type="submit" class="psa-btn-primary w-full py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2"><i data-lucide="send" class="w-4 h-4"></i>Send Password Email</button>
+          <button type="button" onclick="switchAuthSubView('login')" class="w-full py-2 text-xs font-semibold text-slate-600 inline-flex items-center justify-center gap-1"><i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>Back to Sign In</button>
+        </form>
+
+        <form id="recoveryForm" onsubmit="handleRecoveryPasswordUpdate(event)" class="hidden space-y-4">
+          <h2 class="text-lg font-bold">Set New Password</h2>
+          <div class="relative"><i data-lucide="lock" class="w-4 h-4 text-indigo-600 absolute left-3.5 top-1/2 -translate-y-1/2"></i><input id="recoveryNewPassword" type="password" required minlength="6" placeholder="New password" class="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border" /></div>
+          <div class="relative"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2"></i><input id="recoveryConfirmPassword" type="password" required minlength="6" placeholder="Confirm password" class="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border" /></div>
+          <button type="submit" class="psa-btn-primary w-full py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2"><i data-lucide="check-circle" class="w-4 h-4"></i>Update Password</button>
+        </form>
+      </div>
+      <div class="bg-slate-50 border-t px-6 py-3 text-center text-[11px] text-slate-500">© <span id="authFooterYear"></span> Private School Association (PSA) Bara, Khyber</div>
+    </div>
+  </div>
+
+  <!-- VIEW 2: AUTHENTICATED PORTAL -->
+  <div id="appView" class="hidden min-h-screen flex">
+    <div id="sidebarOverlay" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+    <aside id="appSidebar" class="psa-sidebar fixed lg:static inset-y-0 left-0 z-40 w-72 transform -translate-x-full lg:translate-x-0 flex flex-col justify-between shadow-2xl">
+      <div>
+        <div class="p-4 border-b border-white/10 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <img id="sidebarSchoolOrOrgLogo" src="https://qgmmrecnkwpcedsltdzl.supabase.co/storage/v1/object/public/PSA%20Documnets/PSA%20Logo.jpeg" class="w-11 h-11 rounded-xl object-cover bg-white p-0.5 shadow shrink-0" />
+            <div class="brand-text min-w-0"><h1 id="sidebarBrandTitle" class="font-bold text-sm truncate">PSA Bara, Khyber</h1><p id="sidebarBrandSub" class="text-xs opacity-80 truncate">Administration</p></div>
+          </div>
+          <button onclick="toggleSidebarCollapse()" title="Toggle Menu Icons" class="hidden lg:inline-flex p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white shrink-0"><i data-lucide="menu" class="w-4 h-4"></i></button>
+        </div>
+        <nav id="dynamicNavMenu" class="p-2.5 space-y-1 text-sm max-h-[calc(100vh-245px)] overflow-y-auto"></nav>
+      </div>
+
+      <div class="p-3 border-t border-white/10 space-y-2">
+        <div class="theme-label">
+          <label class="block text-xs opacity-80 mb-1 flex items-center gap-1.5"><i data-lucide="palette" class="w-3.5 h-3.5"></i> Theme</label>
+          <select id="themeSelector" onchange="changeTheme(this.value, true)" class="w-full text-xs rounded-lg bg-white/10 border border-white/20 px-2.5 py-2 text-white">
+            <option value="psa-emerald" class="text-slate-900">PSA Emerald</option><option value="royal-navy" class="text-slate-900">Royal Navy</option>
+            <option value="slate-gold" class="text-slate-900">Slate & Gold</option><option value="crimson-sport" class="text-slate-900">Crimson Sport</option>
+          </select>
+        </div>
+        <button onclick="openChangePasswordModal()" title="Change Password" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs bg-indigo-500/30 hover:bg-indigo-500/45"><i data-lucide="key-round" class="w-4 h-4 shrink-0"></i><span class="nav-label">Change Password</span></button>
+        <button onclick="handleLogout()" title="Logout" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs bg-rose-500/30 hover:bg-rose-500/45 text-rose-100"><i data-lucide="log-out" class="w-4 h-4 shrink-0"></i><span class="nav-label">Logout</span></button>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 sticky top-0 z-20 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="handleHeaderMenuClick()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="menu" class="w-5 h-5"></i></button>
+          <div class="min-w-0"><h2 id="headerTitle" class="text-sm sm:text-base font-bold truncate">Private School Association (PSA) Bara, Khyber</h2><p id="headerSubTitle" class="text-xs text-slate-500 truncate">Portal</p></div>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div class="hidden sm:block text-right"><div id="headerUserName" class="text-xs font-bold">User</div><div id="headerUserRole" class="text-[11px] text-slate-500">Role</div></div>
+          <button onclick="openChangePasswordModal()" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="key-round" class="w-3.5 h-3.5"></i><span class="hidden md:inline">Password</span></button>
+          <button onclick="handleLogout()" class="px-3 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"><i data-lucide="log-out" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Logout</span></button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- 1. DASHBOARD -->
+        <div id="sec-dashboard" class="app-section space-y-6">
+          <section class="bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white rounded-3xl shadow-lg p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <img id="dashLogo" src="https://qgmmrecnkwpcedsltdzl.supabase.co/storage/v1/object/public/PSA%20Documnets/PSA%20Logo.jpeg" class="w-16 h-16 rounded-2xl object-cover bg-white p-1 shadow-lg" />
+              <div>
+                <div class="flex flex-wrap items-center gap-2"><h3 id="dashMainTitle" class="text-lg sm:text-xl font-bold">Welcome</h3><span id="dashRoleBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20">Active</span></div>
+                <p id="dashSubtitle" class="text-xs sm:text-sm opacity-90 mt-0.5">—</p>
+                <p class="text-[11px] opacity-80 mt-1">Pakistan Time (PKT): <span id="dashPkClock"></span></p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="navigateSection('annual_report')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white text-emerald-800 hover:bg-emerald-50 inline-flex items-center gap-1.5 shadow"><i data-lucide="file-text" class="w-4 h-4"></i>Annual Report</button>
+              <button onclick="openChangePasswordModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400 text-slate-900 hover:bg-amber-300 inline-flex items-center gap-1.5 shadow"><i data-lucide="key-round" class="w-4 h-4"></i>Change Password</button>
+            </div>
+          </section>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="rounded-2xl p-4 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md flex items-center justify-between"><div><div class="text-xs opacity-85">Current Session</div><div id="dashSession" class="mt-1 text-lg font-extrabold">—</div></div><div class="p-3 rounded-xl bg-white/20"><i data-lucide="calendar-days" class="w-6 h-6"></i></div></div>
+            <div class="rounded-2xl p-4 bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md flex items-center justify-between"><div><div class="text-xs opacity-85">Registered Students</div><div id="dashTotalStudents" class="mt-1 text-2xl font-extrabold">0</div></div><div class="p-3 rounded-xl bg-white/20"><i data-lucide="users" class="w-6 h-6"></i></div></div>
+            <div class="rounded-2xl p-4 bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-md flex items-center justify-between"><div><div id="dashCard3Label" class="text-xs opacity-85">Total Teams</div><div id="dashTotalTeams" class="mt-1 text-2xl font-extrabold">0</div></div><div class="p-3 rounded-xl bg-white/20"><i data-lucide="shield" class="w-6 h-6"></i></div></div>
+            <div class="rounded-2xl p-4 bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md flex items-center justify-between"><div><div class="text-xs opacity-85">Upcoming Matches</div><div id="dashUpcomingMatches" class="mt-1 text-2xl font-extrabold">0</div></div><div class="p-3 rounded-xl bg-white/20"><i data-lucide="trophy" class="w-6 h-6"></i></div></div>
+            <div class="rounded-2xl p-4 bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-md flex items-center justify-between"><div><div class="text-xs opacity-85">Registration Status</div><div id="dashRegWindowStatus" class="mt-1 text-xs font-extrabold">—</div></div><div class="p-3 rounded-xl bg-white/20"><i data-lucide="clipboard-check" class="w-6 h-6"></i></div></div>
+          </div>
+
+          <section class="bg-white rounded-2xl shadow-sm border p-5">
+            <h4 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2"><i data-lucide="activity" class="w-4 h-4 text-emerald-600"></i>Game-Wise Registered Athletes</h4>
+            <div id="dashGameBreakdown" class="flex flex-wrap gap-2.5"></div>
+          </section>
+
+          <section id="dashMatchesSection" class="hidden bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 to-blue-600 text-white"><h4 class="text-base font-bold flex items-center gap-2"><i data-lucide="swords" class="w-5 h-5"></i>Your School Matches & Opponent Scouting</h4><p class="text-xs opacity-85">Fixtures, results, and authorized opponent player squads</p></div>
+            <div id="dashMatchesList" class="divide-y divide-slate-100"></div>
+          </section>
+
+          <section id="adminLoginActivitySection" class="hidden bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-slate-800 to-slate-700 text-white flex items-center justify-between">
+              <div><h4 class="text-sm sm:text-base font-bold flex items-center gap-2"><i data-lucide="shield-alert" class="w-5 h-5 text-amber-400"></i>Recent Login Activity (Admin Only)</h4><p class="text-xs opacity-80">Pakistan Time (dd-mm-yyyy)</p></div>
+              <span class="text-xs px-2.5 py-1 rounded-full bg-white/15">Audit Protected</span>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50 border-b"><tr><th class="px-4 py-3">Date & Time (PKT)</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Device</th><th class="px-4 py-3">Logout (PKT)</th></tr></thead><tbody id="loginHistoryBody" class="divide-y"></tbody></table></div>
+          </section>
+        </div>
+
+        <!-- 2. SCHOOL REGISTRATION -->
+        <div id="sec-schools" class="app-section hidden space-y-6">
+          <section class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex justify-between items-center">
+              <h3 id="schoolFormHeading" class="text-base font-bold flex items-center gap-2"><i data-lucide="school" class="w-5 h-5"></i>Register New School</h3>
+              <button type="button" onclick="resetSchoolForm()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-emerald-800 inline-flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-4 h-4"></i>New School</button>
+            </div>
+            <form id="schoolForm" onsubmit="handleSaveSchool(event)" class="p-6 space-y-4">
+              <input type="hidden" id="schoolEditId" /><input type="hidden" id="schoolExistingLogoUrl" /><input type="hidden" id="schoolExistingLogoPath" />
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div><label class="block text-xs font-semibold mb-1">School ID (Auto)</label><div class="relative"><i data-lucide="hash" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolCodeInput" readonly class="w-full pl-9 pr-3 py-2 text-sm font-mono font-bold rounded-xl border bg-slate-100" /></div></div>
+                <div class="md:col-span-2"><label class="block text-xs font-semibold mb-1">School Name *</label><div class="relative"><i data-lucide="building-2" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolNameInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">School Status *</label><div class="relative"><i data-lucide="layers" class="w-4 h-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="schoolStatusInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"><option value="">Select</option><option>High</option><option>Middle</option><option>Primary</option></select></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Principal Name *</label><div class="relative"><i data-lucide="user-check" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolPrincipalInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Zone *</label><div class="relative"><i data-lucide="map-pin" class="w-4 h-4 text-rose-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="schoolZoneInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"></select></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Contact Number *</label><div class="relative"><i data-lucide="phone" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolContactInput" type="tel" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">WhatsApp Number</label><div class="relative"><i data-lucide="message-circle" class="w-4 h-4 text-green-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolWhatsappInput" type="tel" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Login Email *</label><div class="relative"><i data-lucide="mail" class="w-4 h-4 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolEmailInput" type="email" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div class="md:col-span-2"><label class="block text-xs font-semibold mb-1">Address *</label><div class="relative"><i data-lucide="map" class="w-4 h-4 text-amber-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolAddressInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div class="flex items-center gap-3">
+                  <div id="schoolLogoPlaceholder" class="w-14 h-14 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-slate-400 shrink-0"><i data-lucide="image" class="w-6 h-6"></i></div>
+                  <img id="schoolLogoPreview" class="hidden w-14 h-14 rounded-xl object-cover border shrink-0" />
+                  <input id="schoolLogoFileInput" type="file" accept="image/*" onchange="openImageCropper(event,'school')" class="text-xs w-full" />
+                </div>
+              </div>
+              <div class="flex justify-end gap-2 pt-2 border-t"><button type="button" onclick="resetSchoolForm()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 inline-flex items-center gap-1.5"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>Reset</button><button type="submit" class="psa-btn-primary px-5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i>Save School</button></div>
+            </form>
+          </section>
+
+          <section class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b flex flex-wrap justify-between items-center gap-2">
+              <h4 class="font-bold flex items-center gap-2"><i data-lucide="list" class="w-4 h-4 text-emerald-600"></i>Registered Schools (<span id="schoolsCountLabel">0</span>)</h4>
+              <div class="flex flex-wrap gap-2">
+                <div class="relative"><i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolSearchInput" oninput="filterSchoolsTable()" placeholder="Search..." class="pl-8 pr-3 py-1.5 text-xs rounded-xl border bg-white" /></div>
+                <button onclick="exportSchoolsExcel()" class="px-3 py-1.5 rounded-xl text-xs bg-emerald-600 text-white font-semibold inline-flex items-center gap-1.5"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>Excel</button>
+                <button onclick="printAllSchoolsReport()" class="px-3 py-1.5 rounded-xl text-xs bg-indigo-600 text-white font-semibold inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i>Print</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-900 border-b"><tr><th class="px-4 py-3">Logo</th><th class="px-4 py-3">ID</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Principal</th><th class="px-4 py-3">Zone</th><th class="px-4 py-3">Contact</th><th class="px-4 py-3 text-right">Actions</th></tr></thead><tbody id="schoolsTableBody" class="divide-y"></tbody></table></div>
+          </section>
+        </div>
+
+        <!-- 3. USERS & PERMISSIONS -->
+        <div id="sec-users" class="app-section hidden space-y-6">
+          <div class="flex flex-wrap gap-2 bg-white p-2.5 rounded-2xl border shadow-sm">
+            <button onclick="switchUserSubTab('entry')" id="tabBtn-entry" class="px-4 py-2 rounded-xl text-xs font-semibold psa-btn-primary inline-flex items-center gap-1.5"><i data-lucide="user-plus" class="w-4 h-4"></i>User Entry & Accounts</button>
+            <button onclick="switchUserSubTab('roles')" id="tabBtn-roles" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5"><i data-lucide="shield" class="w-4 h-4"></i>Roles & Role Matrix</button>
+            <button onclick="switchUserSubTab('user_perms')" id="tabBtn-user_perms" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5"><i data-lucide="sliders" class="w-4 h-4"></i>Individual User Permissions</button>
+          </div>
+          <div id="userSubTab-entry" class="space-y-6">
+            <section class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+              <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 to-blue-600 text-white flex justify-between items-center"><h3 id="userFormHeading" class="text-base font-bold flex items-center gap-2"><i data-lucide="user-cog" class="w-5 h-5"></i>Create User Account</h3><button type="button" onclick="resetUserForm()" class="px-3 py-1.5 rounded-xl text-xs bg-white text-indigo-800 font-semibold inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i>New User</button></div>
+              <form id="userEntryForm" onsubmit="handleSaveUser(event)" class="p-6 space-y-4">
+                <input type="hidden" id="userEditId" /><input type="hidden" id="userSelectedSchoolId" />
+                <div class="flex flex-wrap items-end gap-3 p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
+                  <div class="flex-1 min-w-[180px]"><label class="block text-xs font-semibold mb-1">School Name</label><div class="relative"><i data-lucide="school" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="userSchoolName" readonly class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white" /></div></div>
+                  <div class="w-28"><label class="block text-xs font-semibold mb-1">School ID</label><div class="relative"><i data-lucide="hash" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="userSchoolCode" readonly class="w-full pl-8 pr-2 py-2 text-sm font-mono font-bold rounded-xl border bg-white" /></div></div>
+                  <button type="button" onclick="openSchoolPickerModal('user')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white inline-flex items-center gap-1.5"><i data-lucide="search" class="w-4 h-4"></i>Search School</button>
+                  <button type="button" onclick="clearSelectedSchoolForUser()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border inline-flex items-center gap-1"><i data-lucide="x" class="w-3.5 h-3.5"></i>Clear</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div><label class="block text-xs font-semibold mb-1">Email *</label><div class="relative"><i data-lucide="mail" class="w-4 h-4 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="userEmailInput" type="email" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                  <div><label class="block text-xs font-semibold mb-1">Full Name *</label><div class="relative"><i data-lucide="user" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="userFullNameInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                  <div><label class="block text-xs font-semibold mb-1">Username</label><div class="relative"><i data-lucide="at-sign" class="w-4 h-4 text-violet-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="userUsernameInput" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                  <div><label class="block text-xs font-semibold mb-1">Role *</label><div class="relative"><i data-lucide="shield" class="w-4 h-4 text-amber-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="userRoleSelect" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"></select></div></div>
+                  <div><label class="block text-xs font-semibold mb-1">Status *</label><div class="relative"><i data-lucide="toggle-right" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="userStatusSelect" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"><option>Active</option><option>Suspended</option><option>Inactive</option></select></div></div>
+                  <div></div>
+                  <div><label id="userPwdLabel" class="block text-xs font-semibold mb-1">Password *</label><div class="relative"><i data-lucide="lock" class="w-4 h-4 text-rose-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="userPasswordInput" type="password" minlength="6" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                  <div><label class="block text-xs font-semibold mb-1">Confirm Password *</label><div class="relative"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="userConfirmPasswordInput" type="password" minlength="6" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                </div>
+                <div class="flex justify-end"><button type="submit" class="psa-btn-primary px-5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i>Save User Account</button></div>
+              </form>
+            </section>
+            <section class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+              <div class="p-4 bg-slate-50 border-b flex justify-between items-center"><h4 class="font-bold flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-indigo-600"></i>Registered Users (<span id="usersCountLabel">0</span>)</h4><div class="relative"><i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="userSearchInput" oninput="filterUsersTable()" placeholder="Search users..." class="pl-8 pr-3 py-1.5 text-xs rounded-xl border bg-white" /></div></div>
+              <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-gradient-to-r from-indigo-50 to-blue-50 text-indigo-900 border-b"><tr><th class="px-4 py-3">Name</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">School</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Actions</th></tr></thead><tbody id="usersTableBody" class="divide-y"></tbody></table></div>
+            </section>
+          </div>
+          <div id="userSubTab-roles" class="hidden space-y-6">
+            <section class="bg-white rounded-2xl shadow-sm border p-6 space-y-3">
+              <h3 class="font-bold flex items-center gap-2"><i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>Create Custom Role</h3>
+              <form onsubmit="handleCreateCustomRole(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="relative"><i data-lucide="shield" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="newRoleName" required placeholder="Role Name" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div>
+                <div class="relative"><i data-lucide="file-text" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="newRoleDesc" placeholder="Description" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div>
+                <button type="submit" class="psa-btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i>Create Role</button>
+              </form>
+            </section>
+            <section class="bg-white rounded-2xl shadow-sm border p-5 space-y-4">
+              <div class="flex flex-wrap justify-between items-center gap-2"><h4 class="font-bold">Role Permission Matrix</h4><div class="flex gap-2"><select id="matrixRoleSelect" onchange="loadRoleMatrix(this.value)" class="px-3 py-2 text-xs rounded-xl border bg-white"></select><button onclick="saveRoleMatrix()" class="psa-btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="save" class="w-3.5 h-3.5"></i>Save</button></div></div>
+              <div id="roleMatrixContainer" class="space-y-4"></div>
+            </section>
+          </div>
+          <div id="userSubTab-user_perms" class="hidden bg-white rounded-2xl shadow-sm border p-5 space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2"><h4 class="font-bold">Individual User Overrides</h4><div class="flex gap-2"><select id="overrideUserSelect" onchange="loadUserOverrideMatrix(this.value)" class="px-3 py-2 text-xs rounded-xl border bg-white"></select><button onclick="saveUserOverrideMatrix()" class="psa-btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="save" class="w-3.5 h-3.5"></i>Save</button></div></div>
+            <div id="userOverrideMatrixContainer" class="space-y-4"></div>
+          </div>
+        </div>
+
+        <!-- 4. STUDENT ENTRY -->
+        <div id="sec-students" class="app-section hidden space-y-6">
+          <div id="regClosedBigCard" class="hidden bg-white rounded-3xl shadow-lg border-2 border-rose-200 p-10 text-center space-y-4">
+            <div class="w-24 h-24 rounded-full bg-rose-100 text-rose-600 mx-auto flex items-center justify-center"><i data-lucide="lock" class="w-12 h-12"></i></div>
+            <h3 id="regClosedBannerTitle" class="text-2xl font-extrabold text-rose-800">Enrollment Process Is Over.</h3>
+            <p class="text-sm text-slate-600 max-w-md mx-auto">Student additions, edits, and deletions are disabled after the registration deadline. You can still view and print lists from Student List & Annual Reports.</p>
+          </div>
+          <section id="studentEntryCard" class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-blue-600 to-cyan-600 text-white flex justify-between items-center">
+              <div><h3 class="text-base font-bold flex items-center gap-2"><i data-lucide="user-plus" class="w-5 h-5"></i>Student Registration Entry</h3><p id="studentRegWindowInfo" class="text-xs opacity-85">—</p></div>
+              <button type="button" onclick="resetStudentForm()" class="px-3 py-1.5 rounded-xl text-xs bg-white text-blue-800 font-semibold inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i>New Student</button>
+            </div>
+            <form id="studentForm" onsubmit="handleSaveStudent(event)" class="p-6 space-y-4">
+              <input type="hidden" id="studentEditId" /><input type="hidden" id="studentSchoolId" /><input type="hidden" id="studentExistingPhotoUrl" /><input type="hidden" id="studentExistingPhotoPath" />
+              <div class="flex justify-between items-center p-3.5 rounded-xl bg-sky-50 border border-sky-100">
+                <div><span class="text-xs text-slate-500 block">Registering School</span><strong id="studentSchoolDisplay" class="text-sm">—</strong></div>
+                <button id="studentPickSchoolBtn" type="button" onclick="openSchoolPickerModal('student_entry')" class="hidden px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white inline-flex items-center gap-1.5"><i data-lucide="search" class="w-4 h-4"></i>Select School</button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div><label class="block text-xs font-semibold mb-1">Enrollment No</label><div class="relative"><i data-lucide="hash" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="stuEnrollmentNo" readonly class="w-full pl-9 pr-3 py-2 text-sm font-mono font-bold rounded-xl border bg-slate-100" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Student Name *</label><div class="relative"><i data-lucide="user" class="w-4 h-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="stuName" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Father Name *</label><div class="relative"><i data-lucide="users" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="stuFatherName" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Class *</label><div class="relative"><i data-lucide="graduation-cap" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="stuClass" required onchange="onStudentClassChange()" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"><option value="">Select</option><option>1st</option><option>2nd</option><option>3rd</option><option>4th</option><option>5th</option><option>6th</option><option>7th</option><option>8th</option><option>9th</option><option>10th</option></select></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Date of Birth *</label><div class="relative"><i data-lucide="cake" class="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="stuDob" type="date" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Gender *</label><div class="relative"><i data-lucide="user-check" class="w-4 h-4 text-violet-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="stuGender" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"><option value="">Select</option><option>Male</option><option>Female</option></select></div></div>
+                <div><label id="stuBoardLabel" class="block text-xs font-semibold mb-1">Board Enrollment No</label><div class="relative"><i data-lucide="file-badge" class="w-4 h-4 text-amber-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="stuBoardNo" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">AWR No</label><div class="relative"><i data-lucide="book-open" class="w-4 h-4 text-teal-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="stuAwrNo" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Session *</label><div class="relative"><i data-lucide="calendar" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="stuSession" required onchange="checkTeamCaptainAvailability()" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"></select></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Game *</label><div class="relative"><i data-lucide="trophy" class="w-4 h-4 text-amber-500 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="stuGame" required onchange="onStudentGameChange()" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"></select></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Position *</label><div class="relative"><i data-lucide="crosshair" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="stuPosition" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"></select></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Team Status *</label><div class="relative"><i data-lucide="award" class="w-4 h-4 text-purple-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="stuTeamStatus" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"><option>Player</option><option>Captain</option><option>Vice Captain</option></select></div><p id="captainHintText" class="text-[11px] text-amber-700 mt-1"></p></div>
+                <div class="md:col-span-3 flex items-center gap-4 p-3.5 rounded-xl bg-slate-50 border">
+                  <div id="studentPhotoPlaceholder" class="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 bg-white flex items-center justify-center text-slate-400 shrink-0"><i data-lucide="user-round" class="w-7 h-7"></i></div>
+                  <img id="studentPhotoPreview" class="hidden w-16 h-16 rounded-xl object-cover border shrink-0" />
+                  <div><label class="block text-xs font-semibold mb-1">Student Photograph (Max 2 MB)</label><input id="studentPhotoFileInput" type="file" accept="image/jpeg,image/png,image/webp" onchange="openImageCropper(event,'student')" class="text-xs" /></div>
+                </div>
+              </div>
+              <div class="flex justify-end gap-2 pt-2 border-t"><button type="button" onclick="resetStudentForm()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 inline-flex items-center gap-1.5"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>Reset</button><button type="submit" class="psa-btn-primary px-5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i>Save Student</button></div>
+            </form>
+          </section>
+        </div>
+
+        <!-- 5. STUDENT LIST -->
+        <div id="sec-student_list" class="app-section hidden space-y-6">
+          <section class="bg-white rounded-2xl shadow-sm border p-5 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div><h3 class="font-bold flex items-center gap-2"><i data-lucide="users" class="w-5 h-5 text-blue-600"></i>Registered Student Athletes</h3><p id="studentListCountLabel" class="text-xs text-slate-500">0 students</p></div>
+              <div class="flex flex-wrap gap-2">
+                <button id="listPickSchoolBtn" onclick="openSchoolPickerModal('student_list')" class="hidden px-3 py-1.5 rounded-xl text-xs bg-indigo-600 text-white font-semibold inline-flex items-center gap-1"><i data-lucide="search" class="w-3.5 h-3.5"></i>Filter School</button>
+                <button id="listClearSchoolBtn" onclick="clearListSchoolFilter()" class="hidden px-3 py-1.5 rounded-xl text-xs border inline-flex items-center gap-1"><i data-lucide="x" class="w-3.5 h-3.5"></i>All Schools</button>
+                <button onclick="exportStudentsExcel()" class="px-3 py-1.5 rounded-xl text-xs bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>Excel</button>
+                <button onclick="printFilteredStudentsList()" class="px-3 py-1.5 rounded-xl text-xs bg-blue-600 text-white font-semibold inline-flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i>Print</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-6 gap-2">
+              <div class="col-span-2 relative"><i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="stuSearchQuery" oninput="filterStudentsList()" placeholder="Name, Father, Enrollment..." class="w-full pl-8 pr-3 py-2 text-xs rounded-xl border" /></div>
+              <select id="stuFilterSession" onchange="filterStudentsList()" class="px-3 py-2 text-xs rounded-xl border bg-white"><option value="">All Sessions</option></select>
+              <select id="stuFilterGame" onchange="filterStudentsList()" class="px-3 py-2 text-xs rounded-xl border bg-white"><option value="">All Games</option></select>
+              <select id="stuFilterClass" onchange="filterStudentsList()" class="px-3 py-2 text-xs rounded-xl border bg-white"><option value="">All Classes</option><option>1st</option><option>2nd</option><option>3rd</option><option>4th</option><option>5th</option><option>6th</option><option>7th</option><option>8th</option><option>9th</option><option>10th</option></select>
+              <select id="stuFilterStatus" onchange="filterStudentsList()" class="px-3 py-2 text-xs rounded-xl border bg-white"><option value="">All Statuses</option><option>Captain</option><option>Vice Captain</option><option>Player</option></select>
+            </div>
+          </section>
+          <section class="bg-white rounded-2xl shadow-sm border overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-gradient-to-r from-blue-50 to-indigo-50 text-indigo-900 border-b"><tr><th class="px-4 py-3">Photo</th><th class="px-4 py-3">Enrollment</th><th class="px-4 py-3">Student & Father</th><th class="px-4 py-3">Class</th><th class="px-4 py-3">DOB</th><th class="px-4 py-3">Game & Position</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Actions</th></tr></thead><tbody id="studentsTableBody" class="divide-y"></tbody></table></div></section>
+        </div>
+
+        <!-- 6. ANNUAL REPORTS -->
+        <div id="sec-annual_report" class="app-section hidden bg-white rounded-2xl shadow-sm border p-6 space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-4">
+            <div><h3 class="font-bold flex items-center gap-2"><i data-lucide="file-text" class="w-5 h-5 text-emerald-600"></i>Annual Student Registration Report</h3><p class="text-xs text-slate-500">Official session roster without photographs</p></div>
+            <div class="flex flex-wrap gap-2"><select id="annualSchoolSelect" onchange="loadAnnualReportPreview()" class="hidden px-3 py-2 text-xs rounded-xl border bg-white"></select><select id="annualSessionSelect" onchange="loadAnnualReportPreview()" class="px-3 py-2 text-xs rounded-xl border bg-white"></select><button onclick="printAnnualStudentReport()" class="psa-btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i>Print Annual Report</button></div>
+          </div>
+          <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-emerald-50 text-emerald-900 border-b"><tr><th class="px-3 py-2.5">#</th><th class="px-3 py-2.5">Enrollment No</th><th class="px-3 py-2.5">Student Name</th><th class="px-3 py-2.5">Father Name</th><th class="px-3 py-2.5">Class</th><th class="px-3 py-2.5">Gender</th><th class="px-3 py-2.5">Game</th><th class="px-3 py-2.5">Status</th></tr></thead><tbody id="annualReportTableBody" class="divide-y"></tbody></table></div>
+        </div>
+
+        <!-- 7. TOURNAMENTS -->
+        <div id="sec-tournaments" class="app-section hidden space-y-6">
+          <section class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-amber-500 to-orange-600 text-white flex justify-between items-center">
+              <h3 id="tournFormHeading" class="text-base font-bold flex items-center gap-2"><i data-lucide="trophy" class="w-5 h-5"></i>Create Tournament</h3>
+              <button type="button" onclick="resetTournForm()" class="px-3 py-1.5 rounded-xl text-xs bg-white text-orange-800 font-semibold inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i>New</button>
+            </div>
+            <form onsubmit="handleSaveTournament(event)" class="p-6 space-y-4">
+              <input type="hidden" id="tournEditId" />
+              <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div class="md:col-span-2"><label class="block text-xs font-semibold mb-1">Tournament Name *</label><div class="relative"><i data-lucide="award" class="w-4 h-4 text-amber-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="tournName" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div><label class="block text-xs font-semibold mb-1">Session *</label><select id="tournSession" required class="w-full px-3 py-2 text-sm rounded-xl border bg-white"></select></div>
+                <div><label class="block text-xs font-semibold mb-1">Game *</label><select id="tournGame" required onchange="onTournamentGameChange()" class="w-full px-3 py-2 text-sm rounded-xl border bg-white"></select></div>
+                <div><label class="block text-xs font-semibold mb-1">Format *</label><select id="tournFormat" required class="w-full px-3 py-2 text-sm rounded-xl border bg-white"></select></div>
+                <div><label class="block text-xs font-semibold mb-1">Selection *</label><select id="tournSelMethod" onchange="onTournSelMethodChange()" class="w-full px-3 py-2 text-sm rounded-xl border bg-white"><option value="Random">Random Selection</option><option value="Zone">Zone-Based</option><option value="Group">Group-Based</option></select></div>
+                <div id="tournZoneWrap" class="hidden"><label class="block text-xs font-semibold mb-1">Zone</label><select id="tournZone" onchange="loadZoneSchoolsForTourn()" class="w-full px-3 py-2 text-sm rounded-xl border bg-white"></select></div>
+                <button type="submit" class="psa-btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i>Save Tournament</button>
+              </div>
+              <div id="tournSchoolsWrap" class="pt-3 border-t">
+                <div class="flex justify-between items-center mb-2"><span class="text-xs font-bold">Select Participating Schools</span><div class="space-x-2 text-xs"><button type="button" onclick="toggleAllTournSchools(true)" class="text-emerald-700 font-semibold">Select All</button><button type="button" onclick="toggleAllTournSchools(false)" class="text-slate-500">Clear</button></div></div>
+                <div id="tournSchoolsChecklist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto p-2 bg-slate-50 rounded-xl border"></div>
+              </div>
+            </form>
+          </section>
+          <section class="bg-white rounded-2xl shadow-sm border p-6 space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <h4 class="font-bold flex items-center gap-2"><i data-lucide="git-branch" class="w-4 h-4 text-amber-600"></i>Tournament Fixtures</h4>
+              <div class="flex flex-wrap gap-2">
+                <select id="activeTournSelect" onchange="loadTournamentWorkspace(this.value)" class="px-3 py-2 text-xs rounded-xl border bg-white font-semibold"></select>
+                <button onclick="editSelectedTournament()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white inline-flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i>Edit</button>
+                <button onclick="deleteSelectedTournament()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white inline-flex items-center gap-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Delete</button>
+              </div>
+            </div>
+            <div id="tournWorkspaceActions" class="hidden flex flex-wrap gap-2 pb-3 border-b">
+              <button onclick="openGroupManagerModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-violet-600 text-white inline-flex items-center gap-1.5"><i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i>Groups</button>
+              <button onclick="generateTournamentFixtures()" class="psa-btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i>Generate Fixtures</button>
+              <button onclick="publishTournament()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white inline-flex items-center gap-1.5"><i data-lucide="globe" class="w-3.5 h-3.5"></i>Publish</button>
+              <button onclick="printTournamentReport()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-white inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i>Print Fixtures</button>
+            </div>
+            <div id="tournFixturesPreview" class="overflow-x-auto"></div>
+            <div id="tournStandingsPreview" class="overflow-x-auto pt-4"></div>
+          </section>
+        </div>
+
+        <!-- 8. MATCH SCHEDULE -->
+        <div id="sec-schedules" class="app-section hidden bg-white rounded-2xl shadow-sm border p-6 space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div><h3 class="text-base font-bold flex items-center gap-2"><i data-lucide="calendar-clock" class="w-5 h-5 text-indigo-600"></i>Match Schedule, WhatsApp & Venues</h3><p class="text-xs text-slate-500">Send match alerts via WhatsApp (Web & Desktop)</p></div>
+            <select id="schedTournFilter" onchange="loadScheduleTable()" class="px-3 py-2 text-xs rounded-xl border bg-white font-semibold"></select>
+          </div>
+          <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-gradient-to-r from-indigo-50 to-purple-50 text-indigo-900 border-b"><tr><th class="px-3 py-2.5">Match</th><th class="px-3 py-2.5">Teams</th><th class="px-3 py-2.5">Venue</th><th class="px-3 py-2.5">Date</th><th class="px-3 py-2.5">Time</th><th class="px-3 py-2.5">Status</th><th class="px-3 py-2.5 text-right">Actions & WhatsApp</th></tr></thead><tbody id="scheduleTableBody" class="divide-y"></tbody></table></div>
+        </div>
+
+        <!-- 9. MATCH RECORDS -->
+        <div id="sec-match_records" class="app-section hidden bg-white rounded-2xl shadow-sm border p-6 space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-4">
+            <div><h3 class="text-base font-bold flex items-center gap-2"><i data-lucide="award" class="w-5 h-5 text-rose-600"></i>Match Record & Scorecard Entry</h3></div>
+            <select id="recordFixtureSelect" onchange="loadMatchRecordEditor()" class="px-3 py-2 text-xs rounded-xl border bg-white font-semibold max-w-md"></select>
+          </div>
+          <div id="matchRecordEditorContainer" class="space-y-4 text-xs">Select a match above.</div>
+        </div>
+
+        <!-- 10. REPORTS -->
+        <div id="sec-reports" class="app-section hidden bg-white rounded-2xl shadow-sm border p-6 space-y-4">
+          <h3 class="text-base font-bold flex items-center gap-2"><i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-600"></i>Comprehensive Reporting Center</h3>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <div class="md:col-span-2"><label class="block text-xs font-semibold mb-1">Report Type</label><select id="reportTypeSelect" class="w-full px-3 py-2 text-sm rounded-xl border bg-white"><optgroup label="Schools"><option value="schools_dir">1. Complete School Directory</option><option value="schools_zone">2. Zone-wise Schools</option><option value="schools_status">3. School Status Report</option></optgroup><optgroup label="Students"><option value="stu_game">4. Game-wise Students</option><option value="stu_captains">5. Captains & Vice Captains</option></optgroup><optgroup label="Matches"><option value="match_schedule">6. Match Schedule & Results</option><option value="cricket_bat">7. Cricket Batting</option><option value="cricket_bowl">8. Cricket Bowling</option><option value="football_stats">9. Football Stats</option></optgroup><optgroup label="Security"><option value="audit_activity">10. User Activity</option><option value="login_history">11. Login History</option></optgroup></select></div>
+            <div><label class="block text-xs font-semibold mb-1">Session</label><select id="reportSessionFilter" class="w-full px-3 py-2 text-sm rounded-xl border bg-white"><option value="">All</option></select></div>
+            <div class="flex flex-wrap gap-2"><button onclick="generateSelectedReport()" class="psa-btn-primary px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1"><i data-lucide="play" class="w-3.5 h-3.5"></i>Generate</button><button onclick="exportReportExcel()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white inline-flex items-center gap-1"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>Excel</button><button onclick="printGeneratedReport()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white inline-flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i>Print</button></div>
+          </div>
+          <div id="reportPreviewContainer" class="overflow-x-auto pt-4"></div>
+        </div>
+
+        <!-- 11. SETTINGS -->
+        <div id="sec-settings" class="app-section hidden space-y-6">
+          <div class="flex flex-wrap gap-2 bg-white p-2.5 rounded-2xl border shadow-sm">
+            <button onclick="switchSettingsTab('reg_dates')" id="stabBtn-reg_dates" class="px-4 py-2 rounded-xl text-xs font-semibold psa-btn-primary inline-flex items-center gap-1.5"><i data-lucide="calendar-check" class="w-4 h-4"></i>Registration Dates</button>
+            <button onclick="switchSettingsTab('sessions')" id="stabBtn-sessions" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5"><i data-lucide="calendar-range" class="w-4 h-4"></i>Academic Sessions</button>
+            <button onclick="switchSettingsTab('games')" id="stabBtn-games" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5"><i data-lucide="trophy" class="w-4 h-4"></i>Games & Positions</button>
+            <button onclick="switchSettingsTab('zones_venues')" id="stabBtn-zones_venues" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5"><i data-lucide="map-pin" class="w-4 h-4"></i>Zones & Venues</button>
+          </div>
+          <div id="settingsTab-reg_dates" class="bg-white rounded-2xl shadow-sm border p-6 space-y-4">
+            <h3 class="font-bold">Student Registration Date Control</h3>
+            <form onsubmit="handleSaveRegSettings(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+              <input type="hidden" id="regSettingId" />
+              <div><label class="block text-xs font-semibold mb-1">Start Date</label><input id="regStartInput" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border" /></div>
+              <div><label class="block text-xs font-semibold mb-1">End Date</label><input id="regEndInput" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border" /></div>
+              <div><label class="block text-xs font-semibold mb-1">Switch</label><select id="regEnabledInput" class="w-full px-3 py-2 text-sm rounded-xl border bg-white"><option value="true">Enabled</option><option value="false">Force Closed</option></select></div>
+              <button type="submit" class="psa-btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i>Save Dates</button>
+            </form>
+          </div>
+          <div id="settingsTab-sessions" class="hidden space-y-4 bg-white rounded-2xl shadow-sm border p-6">
+            <h3 class="font-bold">Academic Sessions (1 April — 31 March)</h3>
+            <form onsubmit="handleAddSession(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <input id="newSessionStartYear" type="number" min="2020" max="2099" required placeholder="Start Year (e.g. 2028)" class="px-3 py-2 text-sm rounded-xl border" />
+              <select id="newSessionCurrent" class="px-3 py-2 text-sm rounded-xl border bg-white"><option value="false">Not Current</option><option value="true">Current Session</option></select>
+              <select id="newSessionUpcoming" class="px-3 py-2 text-sm rounded-xl border bg-white"><option value="true">Upcoming</option><option value="false">Archived</option></select>
+              <button type="submit" class="psa-btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i>Add Session</button>
+            </form>
+            <table class="w-full text-left text-xs"><thead class="bg-slate-50 border-b"><tr><th class="px-3 py-2">Session</th><th class="px-3 py-2">Start</th><th class="px-3 py-2">End</th><th class="px-3 py-2">Flags</th><th class="px-3 py-2 text-right">Actions</th></tr></thead><tbody id="sessionsTableBody" class="divide-y"></tbody></table>
+          </div>
+          <div id="settingsTab-games" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <section class="bg-white rounded-2xl shadow-sm border p-6 space-y-3"><h3 class="font-bold">Games</h3><form onsubmit="handleAddGame(event)" class="flex gap-2"><input id="newGameName" required placeholder="Game Name" class="flex-1 px-3 py-2 text-xs rounded-xl border" /><input id="newGameCode" required maxlength="6" placeholder="Code" class="w-20 px-3 py-2 text-xs rounded-xl border uppercase" /><button type="submit" class="psa-btn-primary px-3 py-2 rounded-xl text-xs inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i>Add</button></form><div id="gamesSettingsList" class="divide-y"></div></section>
+            <section class="bg-white rounded-2xl shadow-sm border p-6 space-y-3"><div class="flex justify-between"><h3 class="font-bold">Positions</h3><select id="posGameSelect" onchange="loadPositionsSettingsList()" class="px-2 py-1 text-xs rounded-lg border bg-white"></select></div><form onsubmit="handleAddPosition(event)" class="flex gap-2"><input id="newPositionName" required placeholder="Position Name" class="flex-1 px-3 py-2 text-xs rounded-xl border" /><button type="submit" class="psa-btn-primary px-3 py-2 rounded-xl text-xs inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i>Add</button></form><div id="positionsSettingsList" class="divide-y"></div></section>
+          </div>
+          <div id="settingsTab-zones_venues" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <section class="bg-white rounded-2xl shadow-sm border p-6 space-y-3"><h3 class="font-bold">Zones</h3><form onsubmit="handleAddZone(event)" class="flex gap-2"><input id="newZoneName" required placeholder="Zone Name" class="flex-1 px-3 py-2 text-xs rounded-xl border" /><input id="newZoneCode" placeholder="Code" class="w-20 px-3 py-2 text-xs rounded-xl border" /><button type="submit" class="psa-btn-primary px-3 py-2 rounded-xl text-xs inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i>Add</button></form><div id="zonesSettingsList" class="divide-y"></div></section>
+            <section class="bg-white rounded-2xl shadow-sm border p-6 space-y-3"><h3 class="font-bold">Match Venues</h3><form onsubmit="handleAddVenue(event)" class="flex gap-2"><input id="newVenueName" required placeholder="Venue Name" class="flex-1 px-3 py-2 text-xs rounded-xl border" /><button type="submit" class="psa-btn-primary px-3 py-2 rounded-xl text-xs inline-flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i>Add</button></form><div id="venuesSettingsList" class="divide-y"></div></section>
+          </div>
+        </div>
+
+        <!-- 12. AUDIT LOGS -->
+        <div id="sec-audit_logs" class="app-section hidden bg-white rounded-2xl shadow-sm border p-5 space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h3 class="text-base font-bold flex items-center gap-2"><i data-lucide="history" class="w-5 h-5 text-slate-700"></i>Immutable User Activity Logs (PKT)</h3>
+            <div class="flex gap-2"><button onclick="loadAuditLogsModule()" class="psa-btn-primary px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>Refresh</button><button onclick="exportAuditExcel()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white inline-flex items-center gap-1"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>Excel</button></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <input id="auditFilterText" oninput="filterAuditTable()" placeholder="Filter email, module, details..." class="px-3 py-2 text-xs rounded-xl border" />
+            <select id="auditFilterAction" onchange="filterAuditTable()" class="px-3 py-2 text-xs rounded-xl border bg-white"><option value="">All Actions</option><option>LOGIN</option><option>LOGOUT</option><option>INSERT</option><option>UPDATE</option><option>DELETE</option><option>PERMISSION_CHANGE</option><option>PASSWORD_CHANGE</option><option>EXPORT</option><option>PRINT</option></select>
+            <input id="auditFilterFrom" type="date" onchange="filterAuditTable()" class="px-3 py-2 text-xs rounded-xl border" />
+            <input id="auditFilterTo" type="date" onchange="filterAuditTable()" class="px-3 py-2 text-xs rounded-xl border" />
+          </div>
+          <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-100 border-b"><tr><th class="px-3 py-2.5">Date & Time (PKT)</th><th class="px-3 py-2.5">User Email</th><th class="px-3 py-2.5">Module</th><th class="px-3 py-2.5">Action</th><th class="px-3 py-2.5">Details</th></tr></thead><tbody id="auditLogsTableBody" class="divide-y"></tbody></table></div>
+        </div>
+      </main>
+      <footer class="bg-white border-t px-6 py-3 text-xs text-slate-500 flex justify-between"><span>© <span id="appFooterYear"></span> Private School Association (PSA) Bara, Khyber</span><span>Asia/Karachi (PKT)</span></footer>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="cropperModal" class="fixed inset-0 z-50 hidden bg-slate-900/75 flex items-center justify-center p-4"><div class="bg-white w-full max-w-lg rounded-2xl overflow-hidden"><div class="px-5 py-3 border-b flex justify-between"><h3 class="font-bold text-sm">Crop Image</h3><button onclick="closeImageCropper()"><i data-lucide="x" class="w-5 h-5"></i></button></div><div class="p-4"><div class="h-72 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center"><img id="cropTargetImage" class="max-h-full block" /></div></div><div class="px-5 py-3 border-t flex justify-end gap-2"><button onclick="closeImageCropper()" class="px-4 py-2 text-xs border rounded-xl">Cancel</button><button onclick="applyImageCrop()" class="psa-btn-primary px-4 py-2 text-xs rounded-xl font-semibold inline-flex items-center gap-1"><i data-lucide="crop" class="w-3.5 h-3.5"></i>Crop & Preview</button></div></div></div>
+  <div id="schoolPickerModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4"><div class="bg-white w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col max-h-[85vh]"><div class="px-6 py-4 border-b flex justify-between"><h3 class="font-bold">Select Registered School</h3><button onclick="closeSchoolPickerModal()"><i data-lucide="x" class="w-5 h-5"></i></button></div><div class="p-4 border-b"><input id="pickerSearchInput" oninput="renderSchoolPickerList()" placeholder="Search School Name or ID..." class="w-full px-4 py-2 text-sm rounded-xl border" /></div><div id="pickerResultsContainer" class="flex-1 overflow-y-auto divide-y p-2"></div></div></div>
+  <div id="schoolDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4"><div class="bg-white w-full max-w-2xl rounded-2xl overflow-hidden max-h-[90vh] flex flex-col"><div class="px-6 py-4 border-b flex justify-between"><h3 class="font-bold">Details</h3><button onclick="document.getElementById('schoolDetailModal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5"></i></button></div><div id="schoolDetailBody" class="p-6 text-sm space-y-4 overflow-y-auto"></div></div></div>
+  <div id="groupManagerModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4"><div class="bg-white w-full max-w-3xl rounded-2xl overflow-hidden max-h-[90vh] flex flex-col"><div class="px-6 py-4 border-b flex justify-between"><h3 class="font-bold">Tournament Group Management</h3><button onclick="document.getElementById('groupManagerModal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5"></i></button></div><div class="p-6 space-y-4 overflow-y-auto text-xs"><div class="flex gap-2"><input id="newGroupNameInput" placeholder="Group Name (e.g. Group A)" class="flex-1 px-3 py-2 rounded-xl border" /><button onclick="handleCreateGroup()" class="psa-btn-primary px-4 py-2 rounded-xl font-semibold">+ Create Group</button></div><div id="groupManagerBody" class="space-y-3"></div></div></div></div>
+
+  <div id="changePwdModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-pop-in">
+      <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 to-blue-600 text-white flex justify-between items-center"><h3 class="font-bold flex items-center gap-2"><i data-lucide="key-round" class="w-5 h-5"></i>Change Password</h3><button onclick="closeChangePasswordModal()" class="text-white/80"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form id="changePwdForm" onsubmit="handleSimpleChangePassword(event)" class="p-6 space-y-4">
+        <div><label class="block text-xs font-semibold mb-1">Registered Email *</label><div class="relative"><i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="cpEmail" type="email" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-slate-50" /></div></div>
+        <div><label class="block text-xs font-semibold mb-1">Old Password *</label><div class="relative"><i data-lucide="lock" class="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="cpOldPwd" type="password" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+        <div><label class="block text-xs font-semibold mb-1">New Password (Min 6 chars) *</label><div class="relative"><i data-lucide="key" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="cpNewPwd" type="password" required minlength="6" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+        <div><label class="block text-xs font-semibold mb-1">Confirm New Password *</label><div class="relative"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="cpConfirmPwd" type="password" required minlength="6" class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+        <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeChangePasswordModal()" class="px-4 py-2 text-xs font-semibold bg-slate-100 rounded-xl">Cancel</button><button type="submit" class="psa-btn-primary px-5 py-2 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i>Update Password</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="printPreviewModal" class="fixed inset-0 z-[80] hidden bg-slate-900/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-5xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-6 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+        <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4 text-emerald-400"></i>Report Print Preview</h3>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center bg-slate-800 rounded-xl p-1 text-xs">
+            <button type="button" id="orientPortraitBtn" onclick="setPrintOrientation('portrait')" class="px-3 py-1 rounded-lg font-semibold">Portrait</button>
+            <button type="button" id="orientLandscapeBtn" onclick="setPrintOrientation('landscape')" class="px-3 py-1 rounded-lg font-semibold">Landscape</button>
+          </div>
+          <button onclick="executeModalPrint()" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i>Print / Save PDF</button>
+          <button onclick="document.getElementById('printPreviewModal').classList.add('hidden')" class="p-1 text-slate-300"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+      <div id="printPreviewBody" class="p-6 overflow-auto bg-slate-100 flex-1"></div>
+    </div>
+  </div>
+
+  <div id="dedicatedPrintArea"></div>
+
+  <script>
+    const APP_CONFIG = {
+      apiUrl:'https://qgmmrecnkwpcedsltdzl.supabase.co',
+      apiPublicKey:'sb_publishable_ZojVPIvKzglSzvS9u_bNag_aO2RnuOa',
+      defaultOrgName:'Private School Association (PSA) Bara, Khyber',
+      defaultLogoUrl:'https://qgmmrecnkwpcedsltdzl.supabase.co/storage/v1/object/public/PSA%20Documnets/PSA%20Logo.jpeg',
+      storageBucket:'PSA Documnets'
+    };
+    const THEMES = {
+      'psa-emerald':   { primary:'#047857', hover:'#065f46', sidebarBg:'#064e3b', sidebarText:'#ecfdf5', accent:'#10b981' },
+      'royal-navy':    { primary:'#1d4ed8', hover:'#1e40af', sidebarBg:'#0f172a', sidebarText:'#f8fafc', accent:'#3b82f6' },
+      'slate-gold':    { primary:'#b45309', hover:'#92400e', sidebarBg:'#1e293b', sidebarText:'#f8fafc', accent:'#f59e0b' },
+      'crimson-sport': { primary:'#be123c', hover:'#9f1239', sidebarBg:'#271319', sidebarText:'#fff1f2', accent:'#f43f5e' }
+    };
+    const MENU_CATALOG = [
+      { key:'dashboard',     label:'Dashboard',              icon:'layout-dashboard', module:'dashboard',     action:'access' },
+      { key:'schools',       label:'School Registration',    icon:'school',           module:'schools',       action:'access', adminOnly:true },
+      { key:'users',         label:'User Management',        icon:'users',            module:'users',         action:'access' },
+      { key:'students',      label:'Student Entry',          icon:'user-plus',        module:'students',      action:'add' },
+      { key:'student_list',  label:'Student List',           icon:'list',             module:'students',      action:'view' },
+      { key:'annual_report', label:'Annual Student Reports', icon:'file-text',        module:'students',      action:'print' },
+      { key:'tournaments',   label:'Tournament Management',  icon:'trophy',           module:'tournaments',   action:'access' },
+      { key:'schedules',     label:'Match Schedule',         icon:'calendar',         module:'schedules',     action:'access' },
+      { key:'match_records', label:'Match Records',          icon:'award',            module:'match_records', action:'access' },
+      { key:'reports',       label:'Reports',                icon:'bar-chart-3',      module:'reports',       action:'access' },
+      { key:'settings',      label:'Settings',               icon:'settings',         module:'settings',      action:'access' },
+      { key:'audit_logs',    label:'User Activity Logs',     icon:'history',          module:'audit_logs',    action:'view' }
+    ];
+    const SPORT_FORMATS = {
+      'Cricket':['Group Stage followed by Knockout','Single-Elimination Knockout','Round Robin (League System)','Third-Place Playoff','Custom Competition Format'],
+      'Football':['Group Stage followed by Knockout','Single-Elimination Knockout','Round Robin (League System)','Home and Away League','Third-Place Playoff'],
+      'Volleyball':['Single-Elimination Knockout','Group Stage followed by Knockout','Round Robin (League System)','Third-Place Playoff'],
+      'Tug of War':['Single-Elimination Knockout','Double-Elimination','Third-Place Playoff'],
+      'Track and Field':['Swiss System','Round Robin (League System)','Custom Competition Format'],
+      'Badminton':['Single-Elimination Knockout','Double-Elimination','Group Stage followed by Knockout','Third-Place Playoff']
+    };
+
+    const dataClient = window.supabase.createClient(APP_CONFIG.apiUrl, APP_CONFIG.apiPublicKey, {
+      auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, storageKey:'psa_bara_auth_session' }
+    });
+
+    let currentSessionContext=null, activeSectionKey='dashboard', registrationStatus={is_open:true,closed_message:'Enrollment Process Is Over.'};
+    let allZones=[], allSchools=[], allRoles=[], allPermissions=[], allUsers=[], allGames=[], allPositions=[], allSessions=[], allStudents=[], allVenues=[], allTournaments=[], allFixtures=[], allAuditLogs=[];
+    let activeTournTeams=[], activeTournGroups=[], activeTournFixtures=[], listFilterSchoolId=null;
+    let cropperInstance=null, cropMode='school', croppedSchoolBlob=null, croppedStudentBlob=null, schoolPickerTarget='user';
+    let lastReportData={title:'',cols:[],rows:[]}, confirmResolver=null;
+
+    function formatPKDate(val){
+      if(!val)return '—';
+      const pure=String(val).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if(pure) return `${pure[3]}-${pure[2]}-${pure[1]}`;
+      const d=new Date(val); if(isNaN(d.getTime()))return String(val);
+      const p={}; new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Karachi',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(d).forEach(x=>p[x.type]=x.value);
+      return `${p.day}-${p.month}-${p.year}`;
+    }
+    function formatPKDateTime(val){
+      if(!val)return '—';
+      const d=new Date(val); if(isNaN(d.getTime()))return String(val);
+      const p={}; new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Karachi',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).formatToParts(d).forEach(x=>p[x.type]=x.value);
+      return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute} ${(p.dayPeriod||'').toUpperCase()}`;
+    }
+
+    function showLoader(txt='Please wait...'){ document.getElementById('psaLoaderText').textContent=txt; document.getElementById('psaLoader').classList.remove('hidden'); }
+    function hideLoader(){ document.getElementById('psaLoader').classList.add('hidden'); }
+    function showCenterPopup(type,title,msg){
+      const w=document.getElementById('centerPopupIconWrap');
+      w.className='w-14 h-14 rounded-2xl mx-auto flex items-center justify-center '+(type==='success'?'bg-emerald-100 text-emerald-600':type==='warning'?'bg-amber-100 text-amber-600':'bg-rose-100 text-rose-600');
+      w.innerHTML=`<i data-lucide="${type==='success'?'check-circle-2':type==='warning'?'alert-circle':'x-circle'}" class="w-8 h-8"></i>`;
+      document.getElementById('centerPopupTitle').textContent=title;
+      document.getElementById('centerPopupMsg').textContent=msg;
+      document.getElementById('centerPopupModal').classList.remove('hidden'); lucide?.createIcons();
+    }
+    function closeCenterPopup(){ document.getElementById('centerPopupModal').classList.add('hidden'); }
+    function showConfirmPopup(title,msg){
+      document.getElementById('confirmPopupTitle').textContent=title;
+      document.getElementById('confirmPopupMsg').textContent=msg;
+      document.getElementById('centerConfirmModal').classList.remove('hidden'); lucide?.createIcons();
+      return new Promise(res=>{confirmResolver=res;});
+    }
+    function resolveConfirmPopup(v){ document.getElementById('centerConfirmModal').classList.add('hidden'); if(confirmResolver){confirmResolver(v);confirmResolver=null;} }
+
+    function sanitizeError(err,fallback='Operation failed.'){
+      const raw=typeof err==='string'?err:(err?.message||''); if(!raw)return fallback;
+      const c=raw.replace(/supabase|postgrest|gotrue/gi,'system service');
+      if(c.toLowerCase().includes('invalid login credentials')) return 'Invalid email or password.';
+      if(c.toLowerCase().includes('uq_one_captain')) return 'Captain already assigned for this school/game/session.';
+      if(c.toLowerCase().includes('uq_one_vice_captain')) return 'Vice Captain already assigned for this school/game/session.';
+      return c;
+    }
+    function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function togglePasswordField(id,btn){ const i=document.getElementById(id); i.type=i.type==='password'?'text':'password'; btn.innerHTML=`<i data-lucide="${i.type==='password'?'eye':'eye-off'}" class="w-4 h-4"></i>`; lucide?.createIcons(); }
+    function toggleMobileSidebar(o){ document.getElementById('appSidebar').classList.toggle('-translate-x-full',!o); document.getElementById('sidebarOverlay').classList.toggle('hidden',!o); }
+    function toggleSidebarCollapse(){ document.getElementById('appSidebar').classList.toggle('sidebar-collapsed'); }
+    function handleHeaderMenuClick(){ if(window.innerWidth>=1024) toggleSidebarCollapse(); else toggleMobileSidebar(document.getElementById('appSidebar').classList.contains('-translate-x-full')); }
+    async function changeTheme(k,db=false){ const t=THEMES[k]||THEMES['psa-emerald'],r=document.documentElement; r.style.setProperty('--psa-primary',t.primary); r.style.setProperty('--psa-primary-hover',t.hover); r.style.setProperty('--psa-sidebar-bg',t.sidebarBg); r.style.setProperty('--psa-sidebar-text',t.sidebarText); r.style.setProperty('--psa-accent',t.accent); localStorage.setItem('psa_bara_theme',k); if(document.getElementById('themeSelector'))document.getElementById('themeSelector').value=k; if(db&&currentSessionContext)try{await dataClient.rpc('fn_save_theme_preference',{p_theme_key:k});}catch(_){} }
+    function switchAuthSubView(v){ ['login','forgot','recovery'].forEach(x=>document.getElementById(x+'Form').classList.toggle('hidden',x!==v)); }
+    function getClientDeviceInfo(){ const ua=navigator.userAgent||''; return {browser:ua.includes('Edg/')?'Edge':ua.includes('Chrome/')?'Chrome':ua.includes('Firefox/')?'Firefox':'Browser', device:/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':'Desktop'}; }
+    async function logUi(mod,act,det){ try{await dataClient.rpc('fn_log_ui_activity',{p_module:mod,p_action:act,p_details:det});}catch(_){} }
+
+    function formatWhatsAppPhone(phone){ let d=String(phone||'').replace(/\D/g,''); if(!d)return ''; if(d.startsWith('00'))d=d.slice(2); if(d.startsWith('0'))d='92'+d.slice(1); else if(!d.startsWith('92')&&d.length===10)d='92'+d; return d; }
+    function sendMatchWhatsApp(phone,schoolName,oppName,gameName,matchNo,dateStr,timeStr,venueName,tournName){
+      const clean=formatWhatsAppPhone(phone);
+      if(!clean) return showCenterPopup('warning','WhatsApp Missing',`No WhatsApp or contact number found for ${schoolName}.`);
+      const msg=`*${APP_CONFIG.defaultOrgName}*\n📢 *Match Schedule Notification*\n\n🏆 *Tournament:* ${tournName}\n⚽ *Game:* ${gameName}\n🔢 *Match #:* ${matchNo}\n🏫 *School:* ${schoolName}\n🆚 *Opponent:* ${oppName||'TBD'}\n📅 *Date:* ${formatPKDate(dateStr)}\n⏰ *Time:* ${timeStr||'TBD'}\n🏟️ *Venue:* ${venueName||'TBD'}\n\nPlease report 30 minutes before match time.`;
+      window.open(`https://wa.me/${clean}?text=${encodeURIComponent(msg)}`,'_blank');
+    }
+
+    // AUTHENTICATION
+    async function handleLogin(e){
+      e.preventDefault(); showLoader('Signing in...');
+      const email=document.getElementById('loginEmail').value.trim(), pwd=document.getElementById('loginPassword').value, rem=document.getElementById('rememberMeCheckbox').checked, {browser,device}=getClientDeviceInfo();
+      try{
+        const{error}=await dataClient.auth.signInWithPassword({email,password:pwd});
+        if(error){ await dataClient.rpc('fn_log_login_attempt',{p_email:email,p_status:'Failed',p_failure_reason:sanitizeError(error),p_browser_info:browser,p_device_info:device,p_remember_me:rem}); throw error; }
+        localStorage.setItem('psa_remember_me',rem?'1':'0'); if(rem){localStorage.setItem('psa_remembered_email',email);sessionStorage.removeItem('psa_session_only');}else{localStorage.removeItem('psa_remembered_email');sessionStorage.setItem('psa_session_only','1');}
+        const{data:hid}=await dataClient.rpc('fn_log_login_attempt',{p_email:email,p_status:'Success',p_failure_reason:null,p_browser_info:browser,p_device_info:device,p_remember_me:rem});
+        if(hid) sessionStorage.setItem('psa_login_history_id',hid);
+        await loadAuthenticatedPortal();
+      }catch(err){ hideLoader(); showCenterPopup('error','Sign In Failed',sanitizeError(err)); }
+    }
+    async function handleForgotPassword(e){
+      e.preventDefault(); const email=document.getElementById('forgotEmail').value.trim(); showLoader('Verifying email...');
+      try{
+        const{data:c}=await dataClient.rpc('fn_verify_registered_email',{p_email:email});
+        if(!c?.exists||!c?.active) throw new Error(c?.message||'Account not found or inactive.');
+        const{error}=await dataClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.href.split('#')[0].split('?')[0]});
+        if(error)throw error; hideLoader(); showCenterPopup('success','Recovery Email Sent','Password reset instructions have been sent to '+email); switchAuthSubView('login');
+      }catch(err){ hideLoader(); showCenterPopup('error','Recovery Failed',sanitizeError(err)); }
+    }
+    async function handleRecoveryPasswordUpdate(e){
+      e.preventDefault(); const p1=document.getElementById('recoveryNewPassword').value, p2=document.getElementById('recoveryConfirmPassword').value;
+      if(p1!==p2) return showCenterPopup('error','Mismatch','Passwords do not match.');
+      showLoader('Updating...');
+      try{ const{error}=await dataClient.auth.updateUser({password:p1}); if(error)throw error; await dataClient.auth.signOut(); hideLoader(); showCenterPopup('success','Password Updated','Please sign in with your new password.'); switchAuthSubView('login'); }
+      catch(err){ hideLoader(); showCenterPopup('error','Error',sanitizeError(err)); }
+    }
+    function openChangePasswordModal(){ if(!currentSessionContext?.profile?.email)return; document.getElementById('changePwdForm').reset(); document.getElementById('cpEmail').value=currentSessionContext.profile.email; document.getElementById('changePwdModal').classList.remove('hidden'); lucide?.createIcons(); }
+    function closeChangePasswordModal(){ document.getElementById('changePwdModal').classList.add('hidden'); }
+    async function handleSimpleChangePassword(e){
+      e.preventDefault();
+      const email=document.getElementById('cpEmail').value.trim(), oldPwd=document.getElementById('cpOldPwd').value, newPwd=document.getElementById('cpNewPwd').value, confPwd=document.getElementById('cpConfirmPwd').value;
+      if(newPwd!==confPwd) return showCenterPopup('error','Password Mismatch','New password and confirmation do not match.');
+      if(email.toLowerCase()!==currentSessionContext.profile.email.toLowerCase()) return showCenterPopup('error','Invalid Email','Email must match your registered account.');
+      showLoader('Updating password...');
+      try{
+        const{error:reErr}=await dataClient.auth.signInWithPassword({email,password:oldPwd});
+        if(reErr) throw new Error('Old password is incorrect.');
+        const{error:upErr}=await dataClient.auth.updateUser({password:newPwd});
+        if(upErr) throw upErr;
+        await logUi('Authentication','PASSWORD_CHANGE','User changed password.');
+        closeChangePasswordModal(); hideLoader(); showCenterPopup('success','Password Changed','Password updated successfully.');
+      }catch(err){ hideLoader(); showCenterPopup('error','Failed',sanitizeError(err)); }
+    }
+    async function handleLogout(){
+      showLoader('Signing out...');
+      try{await dataClient.rpc('fn_record_logout',{p_login_history_id:sessionStorage.getItem('psa_login_history_id')||null});}catch(_){}
+      sessionStorage.clear(); currentSessionContext=null; await dataClient.auth.signOut();
+      hideLoader(); document.getElementById('appView').classList.add('hidden'); document.getElementById('authView').classList.remove('hidden'); switchAuthSubView('login');
+    }
+
+    // NAVIGATION
+    function userHasPermission(m,a){ return currentSessionContext?.is_main_admin||(currentSessionContext?.permissions||[]).some(p=>p.module_key===m&&p.action_key===a); }
+    function renderNavigationMenu(){
+      const items=MENU_CATALOG.filter(i=>(!i.adminOnly||currentSessionContext.is_main_admin||userHasPermission('schools','access_all_schools'))&&userHasPermission(i.module,i.action));
+      document.getElementById('dynamicNavMenu').innerHTML=items.map(i=>`<button onclick="navigateSection('${i.key}')" title="${i.label}" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition ${i.key===activeSectionKey?'bg-white/20 font-semibold shadow-sm':'hover:bg-white/10 opacity-90'}"><i data-lucide="${i.icon}" class="w-4 h-4 shrink-0"></i><span class="nav-label truncate">${i.label}</span></button>`).join('');
+      lucide?.createIcons();
+    }
+    async function navigateSection(key){
+      activeSectionKey=key;
+      document.querySelectorAll('.app-section').forEach(el=>el.classList.add('hidden'));
+      document.getElementById('sec-'+key)?.classList.remove('hidden');
+      renderNavigationMenu(); toggleMobileSidebar(false);
+      showLoader('Loading...');
+      try{
+        if(key==='dashboard') await loadDashboardStats();
+        if(key==='schools') await initSchoolsModule();
+        if(key==='users') await initUsersModule();
+        if(key==='students') await initStudentEntryModule();
+        if(key==='student_list') await initStudentListModule();
+        if(key==='annual_report') await initAnnualReportModule();
+        if(key==='tournaments') await initTournamentsModule();
+        if(key==='schedules') await initSchedulesModule();
+        if(key==='match_records') await initMatchRecordsModule();
+        if(key==='reports') await initReportsModule();
+        if(key==='settings') await initSettingsModule();
+        if(key==='audit_logs') await loadAuditLogsModule();
+      } finally { hideLoader(); lucide?.createIcons(); }
+    }
+
+    // DASHBOARD
+    async function loadDashboardStats(){
+      const isAdmin=currentSessionContext.is_main_admin;
+      const{data:stats}=await dataClient.rpc('fn_get_school_dashboard_stats',{p_school_id:currentSessionContext.school?.id||null});
+      if(!stats)return;
+      document.getElementById('dashSession').textContent=stats.current_session||'—';
+      document.getElementById('dashTotalStudents').textContent=stats.total_students||0;
+      document.getElementById('dashCard3Label').textContent=isAdmin?'Registered Schools':'Total Teams';
+      document.getElementById('dashTotalTeams').textContent=isAdmin?(stats.total_schools||0):(stats.total_teams||0);
+      document.getElementById('dashUpcomingMatches').textContent=stats.upcoming_matches||0;
+      const colors=['bg-emerald-100 text-emerald-800 border-emerald-200','bg-blue-100 text-blue-800 border-blue-200','bg-amber-100 text-amber-800 border-amber-200','bg-violet-100 text-violet-800 border-violet-200','bg-rose-100 text-rose-800 border-rose-200','bg-cyan-100 text-cyan-800 border-cyan-200'];
+      document.getElementById('dashGameBreakdown').innerHTML=(stats.game_counts||[]).map((g,i)=>`<span class="px-3.5 py-1.5 rounded-xl text-xs font-semibold border ${colors[i%colors.length]}">${escapeHtml(g.game_name)}: <b>${g.player_count}</b></span>`).join('')||'<span class="text-xs text-slate-400">No athletes yet.</span>';
+      document.getElementById('adminLoginActivitySection').classList.toggle('hidden',!isAdmin);
+      const mSec=document.getElementById('dashMatchesSection');
+      if(!isAdmin&&currentSessionContext.school){
+        mSec.classList.remove('hidden'); const ms=stats.matches||[];
+        document.getElementById('dashMatchesList').innerHTML=ms.length===0?'<div class="p-6 text-center text-xs text-slate-500">No matches scheduled yet.</div>':ms.map(m=>`<div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50"><div class="flex items-center gap-3">${m.opponent_logo?`<img src="${m.opponent_logo}" class="w-11 h-11 rounded-xl object-cover border"/>`:`<div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center"><i data-lucide="school" class="w-5 h-5"></i></div>`}<div><div class="text-xs font-bold text-indigo-700">${escapeHtml(m.game_name)} • Match #${m.match_number} (${escapeHtml(m.stage_name)})</div><div class="text-sm font-bold">vs ${escapeHtml(m.opponent_name||'TBD')} ${m.opponent_code?`(ID: ${m.opponent_code})`:''}</div><div class="text-xs text-slate-500">${formatPKDate(m.match_date)} ${m.match_time||''} • ${escapeHtml(m.venue_name||'Venue TBD')} ${m.opponent_principal?`• Principal: ${escapeHtml(m.opponent_principal)}`:''}</div>${m.result_summary?`<div class="text-xs font-bold text-emerald-700">${escapeHtml(m.result_summary)}</div>`:''}</div></div><div class="flex items-center gap-2"><span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border">${escapeHtml(m.match_status)}</span>${m.opponent_id?`<button onclick="viewOpponentRosterModal('${m.id}','${escapeHtml(m.opponent_name||'Opponent')}')" class="psa-btn-primary px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1"><i data-lucide="users" class="w-3.5 h-3.5"></i>Opponent Players</button>`:''}</div></div>`).join('');
+      } else mSec.classList.add('hidden');
+    }
+    async function viewOpponentRosterModal(fid,oppName){
+      showLoader('Loading squad...');
+      try{
+        const{data,error}=await dataClient.rpc('fn_get_opponent_roster',{p_fixture_id:fid}); if(error)throw error;
+        const ps=data?.players||[];
+        document.getElementById('schoolDetailBody').innerHTML=`<h4 class="font-bold text-base mb-2">Opponent Squad — ${escapeHtml(oppName)}</h4>${ps.length===0?'<p class="text-xs text-slate-500">No players registered.</p>':`<div class="divide-y">${ps.map(p=>`<div class="py-2 flex justify-between items-center"><div class="flex items-center gap-3">${p.photo_url?`<img src="${p.photo_url}" class="w-10 h-10 rounded-lg object-cover border"/>`:`<div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="user" class="w-5 h-5"></i></div>`}<div><div class="font-bold text-xs">${escapeHtml(p.student_name)}</div><div class="text-[11px] text-slate-500">Father: ${escapeHtml(p.father_name)} • Class: ${escapeHtml(p.class_name)}</div></div></div><div class="text-right text-[11px]"><b>${escapeHtml(p.position_name||'Player')}</b><div class="text-slate-500">${escapeHtml(p.team_status)}</div></div></div>`).join('')}</div>`}`;
+        document.getElementById('schoolDetailModal').classList.remove('hidden');
+      }catch(err){showCenterPopup('error','Access Denied',sanitizeError(err));} finally{hideLoader();lucide?.createIcons();}
+    }
+
+    // IMAGE PLACEHOLDER & CROPPER
+    function setPreviewPlaceholder(type,url){
+      const ph=document.getElementById(type==='school'?'schoolLogoPlaceholder':'studentPhotoPlaceholder'), img=document.getElementById(type==='school'?'schoolLogoPreview':'studentPhotoPreview');
+      if(url){img.src=url;img.classList.remove('hidden');ph.classList.add('hidden');} else{img.src='';img.classList.add('hidden');ph.classList.remove('hidden');}
+    }
+    function openImageCropper(e,mode){
+      const f=e.target.files[0]; if(!f)return;
+      if(f.size>2*1024*1024){e.target.value='';return showCenterPopup('error','Too Large','Maximum image size is 2 MB.');}
+      cropMode=mode; const r=new FileReader();
+      r.onload=()=>{ const img=document.getElementById('cropTargetImage'); img.src=r.result; document.getElementById('cropperModal').classList.remove('hidden'); cropperInstance?.destroy(); cropperInstance=new Cropper(img,{aspectRatio:1,viewMode:1,autoCropArea:0.9}); };
+      r.readAsDataURL(f);
+    }
+    function closeImageCropper(){ cropperInstance?.destroy(); cropperInstance=null; document.getElementById('cropperModal').classList.add('hidden'); }
+    function applyImageCrop(){ cropperInstance?.getCroppedCanvas({width:400,height:400}).toBlob(b=>{const u=URL.createObjectURL(b); if(cropMode==='school'){croppedSchoolBlob=b;setPreviewPlaceholder('school',u);} else{croppedStudentBlob=b;setPreviewPlaceholder('student',u);} closeImageCropper();},'image/jpeg',0.86); }
+    async function openSchoolPickerModal(t){ schoolPickerTarget=t; if(!allSchools.length){const{data}=await dataClient.from('schools').select('id,school_code,school_name,email,school_status,logo_url').is('deleted_at',null).order('school_code');allSchools=data||[];} document.getElementById('pickerSearchInput').value=''; renderSchoolPickerList(); document.getElementById('schoolPickerModal').classList.remove('hidden'); }
+    function closeSchoolPickerModal(){ document.getElementById('schoolPickerModal').classList.add('hidden'); }
+    function renderSchoolPickerList(){
+      const q=(document.getElementById('pickerSearchInput').value||'').toLowerCase().trim();
+      document.getElementById('pickerResultsContainer').innerHTML=allSchools.filter(s=>s.school_name.toLowerCase().includes(q)||s.school_code.includes(q)).map(s=>`<button type="button" onclick="handlePickerSelect('${s.id}')" class="w-full text-left p-3 hover:bg-emerald-50 rounded-xl flex items-center justify-between gap-3"><div class="flex items-center gap-3">${s.logo_url?`<img src="${s.logo_url}" class="w-9 h-9 rounded-lg object-cover border"/>`:`<div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="school" class="w-4 h-4"></i></div>`}<div><div class="text-sm font-bold">${escapeHtml(s.school_name)}</div><div class="text-xs text-slate-500">${escapeHtml(s.email)}</div></div></div><span class="px-2 py-1 rounded bg-slate-100 font-mono text-xs font-bold">ID: ${s.school_code}</span></button>`).join('');
+      lucide?.createIcons();
+    }
+    async function handlePickerSelect(id){
+      const s=allSchools.find(x=>x.id===id); if(!s)return; closeSchoolPickerModal();
+      if(schoolPickerTarget==='user'){document.getElementById('userSelectedSchoolId').value=s.id;document.getElementById('userSchoolName').value=s.school_name;document.getElementById('userSchoolCode').value=s.school_code;document.getElementById('userEmailInput').value=s.email;}
+      else if(schoolPickerTarget==='student_entry'){document.getElementById('studentSchoolId').value=s.id;document.getElementById('studentSchoolDisplay').textContent=`${s.school_name} (${s.school_code})`;const{data:enr}=await dataClient.rpc('fn_preview_next_enrollment_no',{p_school_id:s.id});document.getElementById('stuEnrollmentNo').value=enr||'';await checkTeamCaptainAvailability();}
+      else if(schoolPickerTarget==='student_list'){listFilterSchoolId=s.id;filterStudentsList();}
+    }
+
+    // PRINT PREVIEW (PORTRAIT / LANDSCAPE + BLACK BORDERS)
+    function setPrintOrientation(o){
+      document.getElementById('dynamicPrintStyle').innerHTML=`@media print { @page { size: A4 ${o}; margin: 10mm; } }`;
+      document.getElementById('orientPortraitBtn').className=`px-3 py-1 rounded-lg font-semibold ${o==='portrait'?'bg-emerald-600 text-white':'text-slate-300'}`;
+      document.getElementById('orientLandscapeBtn').className=`px-3 py-1 rounded-lg font-semibold ${o==='landscape'?'bg-emerald-600 text-white':'text-slate-300'}`;
+      const sw=document.getElementById('previewSheetWrapper'); if(sw) sw.style.maxWidth=o==='landscape'?'1050px':'760px';
+    }
+    function openPrintPreview(title,schoolMeta,bodyHtml,sessionLabel='Active Session',defaultLandscape=false){
+      const now=formatPKDateTime(new Date()); logUi('Reports','PRINT',title);
+      const html=`<div class="psa-report-content" style="font-family:Arial,sans-serif;color:#000;background:#fff;padding:12px;"><div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:12px;"><div style="display:flex;align-items:center;gap:12px;"><img src="${APP_CONFIG.defaultLogoUrl}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #000;" /><div><div style="font-size:17px;font-weight:bold;">${APP_CONFIG.defaultOrgName}</div><div style="font-size:14px;font-weight:bold;">${escapeHtml(title)}</div><div style="font-size:11px;">Session: ${escapeHtml(sessionLabel)} | Generated: ${now} (PKT)</div></div></div>${schoolMeta?`<div style="display:flex;align-items:center;gap:8px;text-align:right;"><div><div style="font-size:12px;font-weight:bold;">${escapeHtml(schoolMeta.school_name)}</div><div style="font-size:11px;">School ID: <b>${escapeHtml(schoolMeta.school_code)}</b></div></div>${schoolMeta.logo_url?`<img src="${schoolMeta.logo_url}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #000;"/>`:''}</div>`:''}</div>${bodyHtml}<div style="margin-top:16px;border-top:1px solid #000;padding-top:6px;font-size:10px;display:flex;justify-content:space-between;"><span>Official Report — ${APP_CONFIG.defaultOrgName}</span><span>Printed ${now} (PKT)</span></div></div>`;
+      document.getElementById('dedicatedPrintArea').innerHTML=html;
+      document.getElementById('printPreviewBody').innerHTML=`<div id="previewSheetWrapper" class="mx-auto bg-white shadow-lg border p-4 rounded-xl">${html}</div>`;
+      setPrintOrientation(defaultLandscape?'landscape':'portrait');
+      document.getElementById('printPreviewModal').classList.remove('hidden'); lucide?.createIcons();
+    }
+    function executeModalPrint(){ window.print(); }
+
+    // SCHOOLS
+    async function initSchoolsModule(){ await loadZonesAndSchools(); if(!document.getElementById('schoolEditId').value){const{data}=await dataClient.rpc('fn_preview_next_school_code');document.getElementById('schoolCodeInput').value=data||'1001';} }
+    async function loadZonesAndSchools(){ const[{data:z},{data:s}]=await Promise.all([dataClient.from('zones').select('*').eq('is_active',true).order('zone_name'), dataClient.from('schools').select('*,zones(zone_name)').is('deleted_at',null).order('school_code')]); allZones=z||[]; allSchools=s||[]; document.getElementById('schoolZoneInput').innerHTML='<option value="">Select Zone</option>'+allZones.map(x=>`<option value="${x.id}">${escapeHtml(x.zone_name)}</option>`).join(''); filterSchoolsTable(); }
+    function resetSchoolForm(){ document.getElementById('schoolForm').reset(); document.getElementById('schoolEditId').value=''; croppedSchoolBlob=null; setPreviewPlaceholder('school',null); document.getElementById('schoolFormHeading').innerHTML='<i data-lucide="school" class="w-5 h-5"></i>Register New School'; initSchoolsModule(); }
+    async function handleSaveSchool(e){
+      e.preventDefault(); showLoader('Saving school...'); const eid=document.getElementById('schoolEditId').value;
+      try{
+        let logoUrl=document.getElementById('schoolExistingLogoUrl').value||null, logoPath=document.getElementById('schoolExistingLogoPath').value||null;
+        if(croppedSchoolBlob){const fp=`schools/${document.getElementById('schoolCodeInput').value||'s'}_${Date.now()}.jpg`;const{error:ue}=await dataClient.storage.from(APP_CONFIG.storageBucket).upload(fp,croppedSchoolBlob,{contentType:'image/jpeg',upsert:true});if(ue)throw ue;logoUrl=dataClient.storage.from(APP_CONFIG.storageBucket).getPublicUrl(fp).data.publicUrl;logoPath=fp;}
+        const p={school_name:document.getElementById('schoolNameInput').value.trim(),school_status:document.getElementById('schoolStatusInput').value,principal_name:document.getElementById('schoolPrincipalInput').value.trim(),zone_id:document.getElementById('schoolZoneInput').value,contact_number:document.getElementById('schoolContactInput').value.trim(),whatsapp_number:document.getElementById('schoolWhatsappInput').value.trim()||null,email:document.getElementById('schoolEmailInput').value.trim().toLowerCase(),address:document.getElementById('schoolAddressInput').value.trim(),logo_url:logoUrl,logo_path:logoPath,updated_by:currentSessionContext.profile.id};
+        if(eid){const{error}=await dataClient.from('schools').update(p).eq('id',eid);if(error)throw error;hideLoader();showCenterPopup('success','Updated','School updated.');}
+        else{p.created_by=currentSessionContext.profile.id;const{data,error}=await dataClient.from('schools').insert(p).select().single();if(error)throw error;hideLoader();showCenterPopup('success','Registered','Assigned School ID: '+data.school_code);}
+        resetSchoolForm(); await loadZonesAndSchools();
+      }catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));}
+    }
+    function editSchoolRecord(id){ const s=allSchools.find(x=>x.id===id); if(!s)return; document.getElementById('schoolEditId').value=s.id; document.getElementById('schoolCodeInput').value=s.school_code; document.getElementById('schoolNameInput').value=s.school_name; document.getElementById('schoolStatusInput').value=s.school_status; document.getElementById('schoolPrincipalInput').value=s.principal_name; document.getElementById('schoolZoneInput').value=s.zone_id||''; document.getElementById('schoolContactInput').value=s.contact_number; document.getElementById('schoolWhatsappInput').value=s.whatsapp_number||''; document.getElementById('schoolEmailInput').value=s.email; document.getElementById('schoolAddressInput').value=s.address; document.getElementById('schoolExistingLogoUrl').value=s.logo_url||''; setPreviewPlaceholder('school',s.logo_url); window.scrollTo({top:0,behavior:'smooth'}); }
+    async function deleteSchoolRecord(id){ const s=allSchools.find(x=>x.id===id); if(!s||!(await showConfirmPopup('Delete School?',`Delete ${s.school_name}?`)))return; showLoader('Deleting...'); try{const{error}=await dataClient.from('schools').delete().eq('id',id);if(error)throw error;hideLoader();showCenterPopup('success','Deleted','School removed.');await loadZonesAndSchools();}catch(err){hideLoader();showCenterPopup('error','Cannot Delete',sanitizeError(err,'Linked records exist.'));} }
+    function filterSchoolsTable(){
+      const q=(document.getElementById('schoolSearchInput').value||'').toLowerCase().trim(), list=allSchools.filter(s=>s.school_name.toLowerCase().includes(q)||s.school_code.includes(q)||s.principal_name.toLowerCase().includes(q));
+      document.getElementById('schoolsCountLabel').textContent=list.length;
+      document.getElementById('schoolsTableBody').innerHTML=list.map(s=>`<tr class="hover:bg-emerald-50/40"><td class="px-4 py-2">${s.logo_url?`<img src="${s.logo_url}" class="w-9 h-9 rounded-lg object-cover border"/>`:`<div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="school" class="w-4 h-4"></i></div>`}</td><td class="px-4 py-2 font-mono font-bold">${s.school_code}</td><td class="px-4 py-2 font-semibold">${escapeHtml(s.school_name)}</td><td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] bg-blue-50 text-blue-700 font-semibold">${s.school_status}</span></td><td class="px-4 py-2">${escapeHtml(s.principal_name)}</td><td class="px-4 py-2">${escapeHtml(s.zones?.zone_name||'—')}</td><td class="px-4 py-2">${escapeHtml(s.contact_number)}</td><td class="px-4 py-2 text-right whitespace-nowrap space-x-1"><button onclick="printSingleSchoolReport('${s.id}')" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button><button onclick="editSchoolRecord('${s.id}')" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button onclick="deleteSchoolRecord('${s.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td></tr>`).join('');
+      lucide?.createIcons();
+    }
+    function exportSchoolsExcel(){ logUi('Schools','EXPORT','Exported Schools'); const ws=XLSX.utils.json_to_sheet(allSchools.map(s=>({'School ID':s.school_code,'Name':s.school_name,'Status':s.school_status,'Principal':s.principal_name,'Zone':s.zones?.zone_name||'','Contact':s.contact_number,'WhatsApp':s.whatsapp_number||'','Email':s.email}))); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Schools'); XLSX.writeFile(wb,'PSA_Schools.xlsx'); showCenterPopup('success','Exported','Schools Excel downloaded.'); }
+    function printSingleSchoolReport(id){ const s=allSchools.find(x=>x.id===id); if(!s)return; openPrintPreview('School Registration Report',s,`<table style="width:100%;font-size:12px;"><tr><td style="padding:7px;font-weight:bold;width:30%;">School ID</td><td style="padding:7px;">${s.school_code}</td></tr><tr><td style="padding:7px;font-weight:bold;">Name</td><td style="padding:7px;">${escapeHtml(s.school_name)}</td></tr><tr><td style="padding:7px;font-weight:bold;">Status</td><td style="padding:7px;">${s.school_status}</td></tr><tr><td style="padding:7px;font-weight:bold;">Principal</td><td style="padding:7px;">${escapeHtml(s.principal_name)}</td></tr><tr><td style="padding:7px;font-weight:bold;">Zone</td><td style="padding:7px;">${escapeHtml(s.zones?.zone_name||'—')}</td></tr><tr><td style="padding:7px;font-weight:bold;">Contact / WhatsApp</td><td style="padding:7px;">${escapeHtml(s.contact_number)} / ${escapeHtml(s.whatsapp_number||'—')}</td></tr><tr><td style="padding:7px;font-weight:bold;">Email</td><td style="padding:7px;">${escapeHtml(s.email)}</td></tr><tr><td style="padding:7px;font-weight:bold;">Address</td><td style="padding:7px;">${escapeHtml(s.address)}</td></tr></table>`); }
+    function printAllSchoolsReport(){ openPrintPreview('Registered Schools Directory',null,`<table style="width:100%;font-size:11px;"><thead><tr style="background:#f3f4f6;"><th style="padding:5px;">ID</th><th style="padding:5px;">Name</th><th style="padding:5px;">Status</th><th style="padding:5px;">Principal</th><th style="padding:5px;">Zone</th><th style="padding:5px;">Contact</th><th style="padding:5px;">Email</th></tr></thead><tbody>${allSchools.map(s=>`<tr><td style="padding:5px;">${s.school_code}</td><td style="padding:5px;">${escapeHtml(s.school_name)}</td><td style="padding:5px;">${s.school_status}</td><td style="padding:5px;">${escapeHtml(s.principal_name)}</td><td style="padding:5px;">${escapeHtml(s.zones?.zone_name||'')}</td><td style="padding:5px;">${escapeHtml(s.contact_number)}</td><td style="padding:5px;">${escapeHtml(s.email)}</td></tr>`).join('')}</tbody></table>`,'Active',true); }
+
+    // USERS & PERMISSIONS
+    function switchUserSubTab(t){ ['entry','roles','user_perms'].forEach(k=>{document.getElementById('userSubTab-'+k).classList.toggle('hidden',k!==t);const b=document.getElementById('tabBtn-'+k);b.classList.toggle('psa-btn-primary',k===t);b.classList.toggle('text-slate-600',k!==t);}); }
+    async function initUsersModule(){
+      const[{data:s},{data:r},{data:p},{data:u,error:ue}]=await Promise.all([
+        dataClient.from('schools').select('id,school_code,school_name,email,school_status,logo_url').is('deleted_at',null).order('school_code'),
+        dataClient.from('roles').select('*').eq('is_active',true).order('role_name'),
+        dataClient.from('permissions').select('*').order('sort_order'),
+        dataClient.rpc('fn_admin_list_users')
+      ]);
+      if(ue) showCenterPopup('error','Users Error',sanitizeError(ue));
+      allSchools=s||allSchools; allRoles=r||[]; allPermissions=p||[]; allUsers=u||[];
+      const ro=allRoles.map(x=>`<option value="${x.id}">${escapeHtml(x.role_name)}</option>`).join('');
+      document.getElementById('userRoleSelect').innerHTML='<option value="">Select Role</option>'+ro;
+      document.getElementById('matrixRoleSelect').innerHTML=ro;
+      document.getElementById('overrideUserSelect').innerHTML=allUsers.length?allUsers.map(x=>`<option value="${x.id}">${escapeHtml(x.full_name)} (${escapeHtml(x.email)})</option>`).join(''):'<option value="">No users</option>';
+      filterUsersTable();
+      if(allRoles.length&&document.getElementById('matrixRoleSelect').value) await loadRoleMatrix(document.getElementById('matrixRoleSelect').value);
+      if(allUsers.length&&document.getElementById('overrideUserSelect').value) await loadUserOverrideMatrix(document.getElementById('overrideUserSelect').value);
+      else document.getElementById('userOverrideMatrixContainer').innerHTML='<p class="text-xs text-slate-400">Select a user first.</p>';
+    }
+    function clearSelectedSchoolForUser(){ document.getElementById('userSelectedSchoolId').value=''; document.getElementById('userSchoolName').value=''; document.getElementById('userSchoolCode').value=''; }
+    function resetUserForm(){ document.getElementById('userEntryForm').reset(); document.getElementById('userEditId').value=''; clearSelectedSchoolForUser(); document.getElementById('userEmailInput').readOnly=false; }
+    async function handleSaveUser(e){
+      e.preventDefault(); const eid=document.getElementById('userEditId').value, pwd=document.getElementById('userPasswordInput').value, cpwd=document.getElementById('userConfirmPasswordInput').value;
+      if(!eid&&(!pwd||pwd.length<6)) return showCenterPopup('error','Validation','Password min 6 characters required.');
+      if(pwd&&pwd!==cpwd) return showCenterPopup('error','Mismatch','Passwords do not match.');
+      showLoader('Saving user...');
+      try{
+        if(eid){const{error}=await dataClient.rpc('fn_admin_update_user',{p_user_id:eid,p_full_name:document.getElementById('userFullNameInput').value.trim(),p_username:document.getElementById('userUsernameInput').value.trim(),p_role_id:document.getElementById('userRoleSelect').value,p_account_status:document.getElementById('userStatusSelect').value,p_new_password:pwd||null});if(error)throw error;}
+        else{const{error}=await dataClient.rpc('fn_admin_create_user',{p_school_id:document.getElementById('userSelectedSchoolId').value||null,p_email:document.getElementById('userEmailInput').value.trim(),p_username:document.getElementById('userUsernameInput').value.trim(),p_full_name:document.getElementById('userFullNameInput').value.trim(),p_password:pwd,p_role_id:document.getElementById('userRoleSelect').value,p_account_status:document.getElementById('userStatusSelect').value});if(error)throw error;}
+        hideLoader(); showCenterPopup('success','Saved','User account saved.'); resetUserForm(); await initUsersModule();
+      }catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));}
+    }
+    function editUserRecord(uid){ const u=allUsers.find(x=>x.id===uid); if(!u)return; document.getElementById('userEditId').value=u.id; document.getElementById('userSelectedSchoolId').value=u.school_id||''; document.getElementById('userSchoolName').value=u.school_name||'Central Administration'; document.getElementById('userSchoolCode').value=u.school_code||'ADMIN'; document.getElementById('userEmailInput').value=u.email; document.getElementById('userEmailInput').readOnly=true; document.getElementById('userFullNameInput').value=u.full_name; document.getElementById('userUsernameInput').value=u.username||''; document.getElementById('userStatusSelect').value=u.account_status; document.getElementById('userRoleSelect').value=u.role_id||''; window.scrollTo({top:0,behavior:'smooth'}); }
+    function filterUsersTable(){
+      const q=(document.getElementById('userSearchInput').value||'').toLowerCase().trim(), list=allUsers.filter(u=>u.email.toLowerCase().includes(q)||u.full_name.toLowerCase().includes(q)||(u.school_name||'').toLowerCase().includes(q));
+      document.getElementById('usersCountLabel').textContent=list.length;
+      document.getElementById('usersTableBody').innerHTML=list.map(u=>`<tr class="hover:bg-indigo-50/40"><td class="px-4 py-2.5 font-semibold">${escapeHtml(u.full_name)}</td><td class="px-4 py-2.5">${escapeHtml(u.email)}</td><td class="px-4 py-2.5">${u.school_code?`<b>${u.school_code}</b> - ${escapeHtml(u.school_name)}`:'<span class="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 font-semibold">Central Admin</span>'}</td><td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-slate-100 font-semibold">${escapeHtml(u.role_name||(u.is_main_admin?'Admin':'—'))}</span></td><td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full font-semibold ${u.account_status==='Active'?'bg-emerald-50 text-emerald-700':'bg-rose-50 text-rose-700'}">${u.account_status}</span></td><td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1"><button onclick="editUserRecord('${u.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-semibold inline-flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Edit</button><button onclick="switchUserSubTab('user_perms');document.getElementById('overrideUserSelect').value='${u.id}';loadUserOverrideMatrix('${u.id}');" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold inline-flex items-center gap-1"><i data-lucide="sliders" class="w-3 h-3"></i>Permissions</button></td></tr>`).join('');
+      lucide?.createIcons();
+    }
+    async function handleCreateCustomRole(e){ e.preventDefault(); const n=document.getElementById('newRoleName').value.trim(); try{const{error}=await dataClient.from('roles').insert({role_name:n,role_key:n.toLowerCase().replace(/[^a-z0-9]+/g,'_'),description:document.getElementById('newRoleDesc').value.trim()||null});if(error)throw error;document.getElementById('newRoleName').value='';document.getElementById('newRoleDesc').value='';showCenterPopup('success','Role Created',n);await initUsersModule();}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
+    function buildPermissionMatrixHtml(mode,sel,ov){
+      const cols=['access','view','add','edit','delete','print','export'], mods=['dashboard','schools','users','students','tournaments','schedules','match_records','reports','settings','audit_logs'], byM={};
+      allPermissions.forEach(p=>{if(!byM[p.module_key])byM[p.module_key]={label:p.module_label,actions:{}};byM[p.module_key].actions[p.action_key]=p;});
+      const rows=mods.filter(m=>byM[m]).map(m=>`<tr><td class="px-3 py-2 font-semibold">${escapeHtml(byM[m].label)}</td>${cols.map(a=>{const p=byM[m].actions[a];if(!p)return '<td class="text-center text-slate-300">—</td>';if(mode==='role')return `<td class="text-center"><input type="checkbox" class="role-perm-cb" value="${p.id}" ${sel.has(p.id)?'checked':''}/></td>`;const v=ov[p.id]===true?'allow':(ov[p.id]===false?'revoke':'inherit');return `<td class="text-center"><select class="user-perm-sel text-[11px] border rounded" data-pid="${p.id}"><option value="inherit" ${v==='inherit'?'selected':''}>Inherit</option><option value="allow" ${v==='allow'?'selected':''}>Allow</option><option value="revoke" ${v==='revoke'?'selected':''}>Revoke</option></select></td>`;}).join('')}</tr>`).join('');
+      const extra=allPermissions.filter(p=>p.category==='administrative'||p.category==='special').map(p=>`<div class="p-2.5 rounded-xl border bg-slate-50 flex justify-between items-center gap-2"><div><div class="text-xs font-bold">${escapeHtml(p.action_label)}</div><div class="text-[11px] text-slate-500">${escapeHtml(p.description)}</div></div>${mode==='role'?`<input type="checkbox" class="role-perm-cb" value="${p.id}" ${sel.has(p.id)?'checked':''}/>`:`<select class="user-perm-sel text-xs border rounded" data-pid="${p.id}"><option value="inherit" ${ov[p.id]===undefined?'selected':''}>Inherit</option><option value="allow" ${ov[p.id]===true?'selected':''}>Allow</option><option value="revoke" ${ov[p.id]===false?'selected':''}>Revoke</option></select>`}</div>`).join('');
+      return `<div class="overflow-x-auto border rounded-xl"><table class="w-full text-left text-xs"><thead class="bg-slate-100 border-b"><tr><th class="px-3 py-2">Module</th><th class="text-center">Access</th><th class="text-center">View</th><th class="text-center">Add</th><th class="text-center">Edit</th><th class="text-center">Delete</th><th class="text-center">Print</th><th class="text-center">Excel</th></tr></thead><tbody class="divide-y">${rows}</tbody></table></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2">${extra}</div>`;
+    }
+    async function loadRoleMatrix(rid){ if(!rid)return; const r=allRoles.find(x=>x.id===rid); const{data}=await dataClient.from('role_permissions').select('permission_id').eq('role_id',rid).eq('granted',true); const s=new Set((data||[]).map(x=>x.permission_id)); if(r?.is_system_admin)allPermissions.forEach(p=>s.add(p.id)); document.getElementById('roleMatrixContainer').innerHTML=buildPermissionMatrixHtml('role',s,{}); }
+    async function saveRoleMatrix(){ const rid=document.getElementById('matrixRoleSelect').value; if(!rid)return; showLoader('Saving...'); try{const{error}=await dataClient.rpc('fn_save_role_permissions',{p_role_id:rid,p_permission_ids:Array.from(document.querySelectorAll('.role-perm-cb:checked')).map(c=>c.value)});if(error)throw error;hideLoader();showCenterPopup('success','Saved','Role permissions updated.');}catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));} }
+    async function loadUserOverrideMatrix(uid){ if(!uid||uid.trim()==='')return; const{data}=await dataClient.from('user_permissions').select('permission_id,is_allowed').eq('user_id',uid); const m={};(data||[]).forEach(x=>{m[x.permission_id]=x.is_allowed;}); document.getElementById('userOverrideMatrixContainer').innerHTML=buildPermissionMatrixHtml('user',new Set(),m); }
+    async function saveUserOverrideMatrix(){ const uid=document.getElementById('overrideUserSelect').value; if(!uid||uid.trim()==='')return showCenterPopup('warning','Select User','Please select a valid user.'); const ov=[]; document.querySelectorAll('.user-perm-sel').forEach(s=>{if(s.value==='allow')ov.push({permission_id:s.dataset.pid,is_allowed:true});else if(s.value==='revoke')ov.push({permission_id:s.dataset.pid,is_allowed:false});}); showLoader('Saving...'); try{const{error}=await dataClient.rpc('fn_save_user_permission_overrides',{p_user_id:uid,p_overrides:ov});if(error)throw error;hideLoader();showCenterPopup('success','Saved','User permissions updated.');}catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));} }
+
+    // STUDENTS
+    async function refreshRegistrationStatus(){ const{data}=await dataClient.rpc('fn_get_registration_status'); if(data)registrationStatus=data; const el=document.getElementById('dashRegWindowStatus'); if(el)el.textContent=registrationStatus.is_open?`Open (${formatPKDate(registrationStatus.registration_start_date)} → ${formatPKDate(registrationStatus.registration_end_date)})`:'Closed'; return registrationStatus; }
+    async function loadSportsAndSessionLookups(){ const[{data:g},{data:p},{data:s}]=await Promise.all([dataClient.from('games').select('*').eq('is_active',true).order('sort_order'), dataClient.from('game_positions').select('*').eq('is_active',true).order('sort_order'), dataClient.from('academic_sessions').select('*').eq('is_active',true).order('start_date',{ascending:false})]); allGames=g||[]; allPositions=p||[]; allSessions=s||[]; }
+    async function initStudentEntryModule(){
+      await Promise.all([refreshRegistrationStatus(), loadSportsAndSessionLookups()]);
+      const isA=currentSessionContext.is_main_admin, showClosed=!isA&&!registrationStatus.is_open;
+      document.getElementById('regClosedBigCard').classList.toggle('hidden',!showClosed);
+      document.getElementById('studentEntryCard').classList.toggle('hidden',showClosed);
+      if(showClosed){ document.getElementById('regClosedBannerTitle').textContent=registrationStatus.closed_message||'Enrollment Process Is Over.'; return; }
+      document.getElementById('studentRegWindowInfo').textContent=`Window: ${formatPKDate(registrationStatus.registration_start_date)} to ${formatPKDate(registrationStatus.registration_end_date)}`;
+      document.getElementById('studentPickSchoolBtn').classList.toggle('hidden',!isA);
+      if(!isA&&currentSessionContext.school){document.getElementById('studentSchoolId').value=currentSessionContext.school.id;document.getElementById('studentSchoolDisplay').textContent=`${currentSessionContext.school.school_name} (${currentSessionContext.school.school_code})`;}
+      const eSess=allSessions.filter(s=>s.is_current||s.is_upcoming);
+      document.getElementById('stuSession').innerHTML=(eSess.length?eSess:allSessions).map(s=>`<option value="${s.id}">${escapeHtml(s.session_name)}</option>`).join('');
+      document.getElementById('stuGame').innerHTML='<option value="">Select Game</option>'+allGames.map(g=>`<option value="${g.id}">${escapeHtml(g.game_name)}</option>`).join('');
+      const sid=document.getElementById('studentSchoolId').value;
+      if(sid&&!document.getElementById('studentEditId').value){const{data:enr}=await dataClient.rpc('fn_preview_next_enrollment_no',{p_school_id:sid});document.getElementById('stuEnrollmentNo').value=enr||'';}
+    }
+    function onStudentClassChange(){ const b=['9th','10th'].includes(document.getElementById('stuClass').value); document.getElementById('stuBoardNo').required=b; document.getElementById('stuBoardLabel').textContent=b?'Board Enrollment No *':'Board Enrollment No'; }
+    async function onStudentGameChange(){ const gid=document.getElementById('stuGame').value, pos=allPositions.filter(p=>p.game_id===gid); document.getElementById('stuPosition').innerHTML=pos.length?'<option value="">Select Position</option>'+pos.map(p=>`<option value="${p.id}">${escapeHtml(p.position_name)}</option>`).join(''):'<option value="">None</option>'; await checkTeamCaptainAvailability(); }
+    async function checkTeamCaptainAvailability(){
+      const sid=document.getElementById('studentSchoolId').value, gid=document.getElementById('stuGame').value, ses=document.getElementById('stuSession').value, eid=document.getElementById('studentEditId').value, sel=document.getElementById('stuTeamStatus');
+      Array.from(sel.options).forEach(o=>o.disabled=false); document.getElementById('captainHintText').textContent=''; if(!sid||!gid||!ses)return;
+      const{data}=await dataClient.from('students').select('id,team_status').eq('school_id',sid).eq('game_id',gid).eq('session_id',ses).in('team_status',['Captain','Vice Captain']).is('deleted_at',null);
+      const ot=(data||[]).filter(x=>x.id!==eid), hc=ot.some(x=>x.team_status==='Captain'), hv=ot.some(x=>x.team_status==='Vice Captain');
+      if(hc)sel.querySelector('option[value="Captain"]').disabled=true; if(hv)sel.querySelector('option[value="Vice Captain"]').disabled=true;
+      if((hc&&sel.value==='Captain')||(hv&&sel.value==='Vice Captain'))sel.value='Player';
+      if(hc||hv)document.getElementById('captainHintText').textContent='Assigned roles disabled; defaulted to Player.';
+    }
+    function resetStudentForm(){ const sid=document.getElementById('studentSchoolId').value, stxt=document.getElementById('studentSchoolDisplay').textContent; document.getElementById('studentForm').reset(); document.getElementById('studentEditId').value=''; croppedStudentBlob=null; setPreviewPlaceholder('student',null); document.getElementById('studentSchoolId').value=sid; document.getElementById('studentSchoolDisplay').textContent=stxt; initStudentEntryModule(); }
+    async function handleSaveStudent(e){
+      e.preventDefault(); const sid=document.getElementById('studentSchoolId').value; if(!sid)return showCenterPopup('warning','Select School','Select a school first.');
+      showLoader('Saving student...'); const eid=document.getElementById('studentEditId').value;
+      try{
+        let pUrl=document.getElementById('studentExistingPhotoUrl').value||null, pPath=document.getElementById('studentExistingPhotoPath').value||null;
+        if(croppedStudentBlob){const enr=document.getElementById('stuEnrollmentNo').value||'stu', fp=`Students Pictures/${enr.split('-')[1]||'school'}/${enr}_${Date.now()}.jpg`;const{error:ue}=await dataClient.storage.from(APP_CONFIG.storageBucket).upload(fp,croppedStudentBlob,{contentType:'image/jpeg',upsert:true});if(ue)throw ue;pUrl=dataClient.storage.from(APP_CONFIG.storageBucket).getPublicUrl(fp).data.publicUrl;pPath=fp;}
+        const p={school_id:sid,student_name:document.getElementById('stuName').value.trim(),father_name:document.getElementById('stuFatherName').value.trim(),class_name:document.getElementById('stuClass').value,date_of_birth:document.getElementById('stuDob').value,gender:document.getElementById('stuGender').value,board_enrollment_no:document.getElementById('stuBoardNo').value.trim()||null,awr_no:document.getElementById('stuAwrNo').value.trim()||null,session_id:document.getElementById('stuSession').value,game_id:document.getElementById('stuGame').value,position_id:document.getElementById('stuPosition').value||null,team_status:document.getElementById('stuTeamStatus').value,photo_url:pUrl,photo_path:pPath,updated_by:currentSessionContext.profile.id};
+        if(eid){const{error}=await dataClient.from('students').update(p).eq('id',eid);if(error)throw error;hideLoader();showCenterPopup('success','Updated','Student record updated.');}
+        else{p.created_by=currentSessionContext.profile.id;const{data,error}=await dataClient.from('students').insert(p).select().single();if(error)throw error;hideLoader();showCenterPopup('success','Registered','Enrollment No: '+data.enrollment_no);}
+        resetStudentForm();
+      }catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));}
+    }
+    async function initStudentListModule(){
+      await Promise.all([refreshRegistrationStatus(), loadSportsAndSessionLookups()]);
+      const isA=currentSessionContext.is_main_admin; document.getElementById('listPickSchoolBtn').classList.toggle('hidden',!isA); document.getElementById('listClearSchoolBtn').classList.toggle('hidden',!isA);
+      document.getElementById('stuFilterSession').innerHTML='<option value="">All Sessions</option>'+allSessions.map(s=>`<option value="${s.id}">${escapeHtml(s.session_name)}</option>`).join('');
+      document.getElementById('stuFilterGame').innerHTML='<option value="">All Games</option>'+allGames.map(g=>`<option value="${g.id}">${escapeHtml(g.game_name)}</option>`).join('');
+      const{data}=await dataClient.from('students').select('*,schools(school_code,school_name,logo_url),academic_sessions(session_name),games(game_name),game_positions(position_name)').is('deleted_at',null).order('created_at',{ascending:false});
+      allStudents=data||[]; filterStudentsList();
+    }
+    function clearListSchoolFilter(){ listFilterSchoolId=null; filterStudentsList(); }
+    function getFilteredStudents(){
+      const q=(document.getElementById('stuSearchQuery').value||'').toLowerCase().trim(), fs=document.getElementById('stuFilterSession').value, fg=document.getElementById('stuFilterGame').value, fc=document.getElementById('stuFilterClass').value, fst=document.getElementById('stuFilterStatus').value;
+      return allStudents.filter(st=>(!listFilterSchoolId||st.school_id===listFilterSchoolId)&&(!fs||st.session_id===fs)&&(!fg||st.game_id===fg)&&(!fc||st.class_name===fc)&&(!fst||st.team_status===fst)&&(!q||st.student_name.toLowerCase().includes(q)||st.father_name.toLowerCase().includes(q)||st.enrollment_no.toLowerCase().includes(q)));
+    }
+    function filterStudentsList(){
+      const list=getFilteredStudents(); document.getElementById('studentListCountLabel').textContent=`${list.length} student(s)`;
+      const cp=currentSessionContext.is_main_admin||userHasPermission('special','view_student_photos'), ce=currentSessionContext.is_main_admin||(userHasPermission('students','edit')&&registrationStatus.is_open), cd=currentSessionContext.is_main_admin||(userHasPermission('students','delete')&&registrationStatus.is_open);
+      document.getElementById('studentsTableBody').innerHTML=list.map(st=>`<tr class="hover:bg-blue-50/40"><td class="px-4 py-2">${cp&&st.photo_url?`<img src="${st.photo_url}" class="w-9 h-9 rounded-lg object-cover border"/>`:`<div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="user" class="w-4 h-4"></i></div>`}</td><td class="px-4 py-2 font-mono font-bold">${st.enrollment_no}</td><td class="px-4 py-2"><b>${escapeHtml(st.student_name)}</b><div class="text-slate-500">${escapeHtml(st.father_name)}</div></td><td class="px-4 py-2">${st.class_name} • ${st.gender}</td><td class="px-4 py-2">${formatPKDate(st.date_of_birth)}</td><td class="px-4 py-2">${escapeHtml(st.games?.game_name||'')} / ${escapeHtml(st.game_positions?.position_name||'')}</td><td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.team_status==='Captain'?'bg-amber-100 text-amber-800':st.team_status==='Vice Captain'?'bg-blue-100 text-blue-800':'bg-slate-100 text-slate-700'}">${st.team_status}</span></td><td class="px-4 py-2 text-right whitespace-nowrap space-x-1"><button onclick="viewStudentProfile('${st.id}')" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>${ce?`<button onclick="editStudentRecord('${st.id}')" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>`:''}${cd?`<button onclick="deleteStudentRecord('${st.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`:''}</td></tr>`).join('');
+      lucide?.createIcons();
+    }
+    function viewStudentProfile(id){ const st=allStudents.find(x=>x.id===id); if(!st)return; document.getElementById('schoolDetailBody').innerHTML=`<div class="flex gap-4 items-center pb-3 border-b">${st.photo_url?`<img src="${st.photo_url}" class="w-16 h-16 rounded-xl object-cover border"/>`:`<div class="w-16 h-16 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="user" class="w-7 h-7"></i></div>`}<div><div class="font-mono font-bold psa-text-primary">${st.enrollment_no}</div><div class="font-bold text-base">${escapeHtml(st.student_name)}</div><div class="text-xs text-slate-500">Father: ${escapeHtml(st.father_name)}</div></div></div><div class="grid grid-cols-2 gap-2 text-xs"><div>School: <b>${escapeHtml(st.schools?.school_name||'')}</b></div><div>Class: <b>${st.class_name} (${st.gender})</b></div><div>DOB: <b>${formatPKDate(st.date_of_birth)}</b></div><div>Game: <b>${escapeHtml(st.games?.game_name||'')} (${st.team_status})</b></div></div>`; document.getElementById('schoolDetailModal').classList.remove('hidden'); lucide?.createIcons(); }
+    async function editStudentRecord(id){ const st=allStudents.find(x=>x.id===id); if(!st)return; await navigateSection('students'); document.getElementById('studentEditId').value=st.id; document.getElementById('studentSchoolId').value=st.school_id; document.getElementById('studentSchoolDisplay').textContent=`${st.schools?.school_name||''} (${st.schools?.school_code||''})`; document.getElementById('stuEnrollmentNo').value=st.enrollment_no; document.getElementById('stuName').value=st.student_name; document.getElementById('stuFatherName').value=st.father_name; document.getElementById('stuClass').value=st.class_name; onStudentClassChange(); document.getElementById('stuDob').value=st.date_of_birth; document.getElementById('stuGender').value=st.gender; document.getElementById('stuBoardNo').value=st.board_enrollment_no||''; document.getElementById('stuAwrNo').value=st.awr_no||''; document.getElementById('stuSession').value=st.session_id; document.getElementById('stuGame').value=st.game_id; await onStudentGameChange(); document.getElementById('stuPosition').value=st.position_id||''; document.getElementById('stuTeamStatus').value=st.team_status; document.getElementById('studentExistingPhotoUrl').value=st.photo_url||''; setPreviewPlaceholder('student',st.photo_url); }
+    async function deleteStudentRecord(id){ if(!(await showConfirmPopup('Delete Student?','Remove this student permanently?')))return; showLoader('Deleting...'); try{const{error}=await dataClient.rpc('fn_delete_student',{p_student_id:id});if(error)throw error;hideLoader();showCenterPopup('success','Deleted','Student deleted.');await initStudentListModule();}catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));} }
+    function exportStudentsExcel(){ logUi('Students','EXPORT','Exported Students'); const ws=XLSX.utils.json_to_sheet(getFilteredStudents().map(s=>({'Enrollment':s.enrollment_no,'Name':s.student_name,'Father':s.father_name,'Class':s.class_name,'DOB':formatPKDate(s.date_of_birth),'Gender':s.gender,'Game':s.games?.game_name||'','Position':s.game_positions?.position_name||'','Status':s.team_status}))); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Students'); XLSX.writeFile(wb,'PSA_Students.xlsx'); showCenterPopup('success','Exported','Students Excel downloaded.'); }
+    function printFilteredStudentsList(){ openPrintPreview('Student Athletes List',currentSessionContext.school,`<table style="width:100%;font-size:11px;"><thead><tr style="background:#f3f4f6;"><th style="padding:5px;">Enrollment</th><th style="padding:5px;">Name</th><th style="padding:5px;">Father</th><th style="padding:5px;">Class</th><th style="padding:5px;">DOB</th><th style="padding:5px;">Game</th><th style="padding:5px;">Status</th></tr></thead><tbody>${getFilteredStudents().map(s=>`<tr><td style="padding:5px;">${s.enrollment_no}</td><td style="padding:5px;">${escapeHtml(s.student_name)}</td><td style="padding:5px;">${escapeHtml(s.father_name)}</td><td style="padding:5px;">${s.class_name}</td><td style="padding:5px;">${formatPKDate(s.date_of_birth)}</td><td style="padding:5px;">${escapeHtml(s.games?.game_name||'')}</td><td style="padding:5px;">${s.team_status}</td></tr>`).join('')}</tbody></table>`,'Active',true); }
+    async function initAnnualReportModule(){ await loadSportsAndSessionLookups(); document.getElementById('annualSessionSelect').innerHTML=allSessions.map(s=>`<option value="${s.id}">${escapeHtml(s.session_name)}</option>`).join(''); const ss=document.getElementById('annualSchoolSelect'); if(currentSessionContext.is_main_admin){if(!allSchools.length){const{data}=await dataClient.from('schools').select('id,school_code,school_name,logo_url').is('deleted_at',null).order('school_code');allSchools=data||[];} ss.classList.remove('hidden'); ss.innerHTML=allSchools.map(s=>`<option value="${s.id}">${s.school_code} - ${escapeHtml(s.school_name)}</option>`).join('');} else ss.classList.add('hidden'); await loadAnnualReportPreview(); }
+    async function loadAnnualReportPreview(){ const sid=document.getElementById('annualSessionSelect').value, schId=currentSessionContext.is_main_admin?document.getElementById('annualSchoolSelect').value:currentSessionContext.school?.id; if(!sid||!schId)return; const{data}=await dataClient.from('students').select('enrollment_no,student_name,father_name,class_name,gender,team_status,games(game_name)').eq('school_id',schId).eq('session_id',sid).is('deleted_at',null).order('enrollment_no'); window.__annualRows=data||[]; document.getElementById('annualReportTableBody').innerHTML=(data||[]).map((r,i)=>`<tr><td class="px-3 py-2">${i+1}</td><td class="px-3 py-2 font-mono font-bold">${r.enrollment_no}</td><td class="px-3 py-2">${escapeHtml(r.student_name)}</td><td class="px-3 py-2">${escapeHtml(r.father_name)}</td><td class="px-3 py-2">${r.class_name}</td><td class="px-3 py-2">${r.gender}</td><td class="px-3 py-2">${escapeHtml(r.games?.game_name||'')}</td><td class="px-3 py-2">${r.team_status}</td></tr>`).join(''); }
+    function printAnnualStudentReport(){ const rows=window.__annualRows||[], sel=document.getElementById('annualSessionSelect'), sName=sel.options[sel.selectedIndex]?.text||'', sm=currentSessionContext.is_main_admin?allSchools.find(x=>x.id===document.getElementById('annualSchoolSelect').value):currentSessionContext.school; openPrintPreview('Annual Student Registration Report',sm,`<table style="width:100%;font-size:11px;"><thead><tr style="background:#f3f4f6;"><th style="padding:5px;">#</th><th style="padding:5px;">Enrollment No</th><th style="padding:5px;">Student Name</th><th style="padding:5px;">Father Name</th><th style="padding:5px;">Class</th><th style="padding:5px;">Gender</th><th style="padding:5px;">Game</th><th style="padding:5px;">Player Status</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td style="padding:5px;">${i+1}</td><td style="padding:5px;">${r.enrollment_no}</td><td style="padding:5px;">${escapeHtml(r.student_name)}</td><td style="padding:5px;">${escapeHtml(r.father_name)}</td><td style="padding:5px;">${r.class_name}</td><td style="padding:5px;">${r.gender}</td><td style="padding:5px;">${escapeHtml(r.games?.game_name||'')}</td><td style="padding:5px;">${r.team_status}</td></tr>`).join('')}</tbody></table>`,sName,true); }
+
+    // TOURNAMENTS
+    async function initTournamentsModule(){
+      await loadSportsAndSessionLookups();
+      if(!allSchools.length){const{data}=await dataClient.from('schools').select('*,zones(zone_name)').is('deleted_at',null).order('school_code');allSchools=data||[];}
+      if(!allZones.length){const{data}=await dataClient.from('zones').select('*').eq('is_active',true).order('zone_name');allZones=data||[];}
+      const{data:ts}=await dataClient.from('tournaments').select('*,academic_sessions(session_name),games(game_name)').order('created_at',{ascending:false});
+      allTournaments=ts||[];
+      document.getElementById('tournSession').innerHTML=allSessions.map(s=>`<option value="${s.id}">${escapeHtml(s.session_name)}</option>`).join('');
+      document.getElementById('tournGame').innerHTML=allGames.map(g=>`<option value="${g.id}">${escapeHtml(g.game_name)}</option>`).join('');
+      document.getElementById('tournZone').innerHTML='<option value="">Select Zone</option>'+allZones.map(z=>`<option value="${z.id}">${escapeHtml(z.zone_name)}</option>`).join('');
+      onTournamentGameChange(); renderTournSchoolsChecklist(allSchools);
+      const sel=document.getElementById('activeTournSelect');
+      sel.innerHTML=allTournaments.length?allTournaments.map(t=>`<option value="${t.id}">${escapeHtml(t.tournament_name)} (${escapeHtml(t.games?.game_name||'')}) [${t.status}]</option>`).join(''):'<option value="">No tournaments</option>';
+      if(allTournaments.length) await loadTournamentWorkspace(sel.value);
+    }
+    function onTournamentGameChange(){ const g=document.getElementById('tournGame'), gn=g.options[g.selectedIndex]?.text||''; document.getElementById('tournFormat').innerHTML=(SPORT_FORMATS[gn]||['Single-Elimination Knockout','Double-Elimination','Round Robin (League System)','Group Stage followed by Knockout','Home and Away League','Swiss System','Third-Place Playoff','Custom Competition Format']).map(f=>`<option value="${f}">${f}</option>`).join(''); }
+    function onTournSelMethodChange(){ document.getElementById('tournZoneWrap').classList.toggle('hidden',document.getElementById('tournSelMethod').value!=='Zone'); if(document.getElementById('tournSelMethod').value!=='Zone')renderTournSchoolsChecklist(allSchools); }
+    function loadZoneSchoolsForTourn(){ const z=document.getElementById('tournZone').value; renderTournSchoolsChecklist(z?allSchools.filter(s=>s.zone_id===z):allSchools); }
+    function renderTournSchoolsChecklist(list){ document.getElementById('tournSchoolsChecklist').innerHTML=list.map(s=>`<label class="flex items-center gap-2 text-xs p-1.5 bg-white rounded border cursor-pointer"><input type="checkbox" class="tourn-sch-cb" value="${s.id}" checked/><span><b>${s.school_code}</b> - ${escapeHtml(s.school_name)}</span></label>`).join(''); }
+    function toggleAllTournSchools(v){ document.querySelectorAll('.tourn-sch-cb').forEach(c=>c.checked=v); }
+    function resetTournForm(){ document.getElementById('tournEditId').value=''; document.getElementById('tournName').value=''; document.getElementById('tournSchoolsWrap').classList.remove('hidden'); document.getElementById('tournFormHeading').innerHTML='<i data-lucide="trophy" class="w-5 h-5"></i>Create Tournament'; lucide?.createIcons(); }
+    function editSelectedTournament(){ const tid=document.getElementById('activeTournSelect').value, t=allTournaments.find(x=>x.id===tid); if(!t)return; document.getElementById('tournEditId').value=t.id; document.getElementById('tournName').value=t.tournament_name; document.getElementById('tournSession').value=t.session_id; document.getElementById('tournGame').value=t.game_id; onTournamentGameChange(); document.getElementById('tournFormat').value=t.competition_format; document.getElementById('tournSelMethod').value=t.selection_method; document.getElementById('tournSchoolsWrap').classList.add('hidden'); document.getElementById('tournFormHeading').innerHTML='<i data-lucide="pencil" class="w-5 h-5"></i>Edit Tournament'; window.scrollTo({top:0,behavior:'smooth'}); lucide?.createIcons(); }
+    async function deleteSelectedTournament(){ const tid=document.getElementById('activeTournSelect').value, t=allTournaments.find(x=>x.id===tid); if(!t||!(await showConfirmPopup('Delete Tournament?',`Delete "${t.tournament_name}" and all its fixtures?`)))return; showLoader('Deleting...'); try{const{error}=await dataClient.from('tournaments').delete().eq('id',tid);if(error)throw error;hideLoader();showCenterPopup('success','Deleted','Tournament deleted.');await initTournamentsModule();}catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));} }
+    async function handleSaveTournament(e){
+      e.preventDefault(); const eid=document.getElementById('tournEditId').value; showLoader('Saving tournament...');
+      try{
+        if(eid){const{error}=await dataClient.from('tournaments').update({tournament_name:document.getElementById('tournName').value.trim(),session_id:document.getElementById('tournSession').value,game_id:document.getElementById('tournGame').value,competition_format:document.getElementById('tournFormat').value,updated_by:currentSessionContext.profile.id}).eq('id',eid);if(error)throw error;hideLoader();showCenterPopup('success','Updated','Tournament updated.');resetTournForm();await initTournamentsModule();return;}
+        const ids=Array.from(document.querySelectorAll('.tourn-sch-cb:checked')).map(c=>c.value); if(ids.length<2){hideLoader();return showCenterPopup('warning','Select Teams','Select at least 2 schools.');}
+        const method=document.getElementById('tournSelMethod').value, ordered=method==='Random'?[...ids].sort(()=>Math.random()-0.5):ids;
+        const{data:t,error}=await dataClient.from('tournaments').insert({tournament_name:document.getElementById('tournName').value.trim(),session_id:document.getElementById('tournSession').value,game_id:document.getElementById('tournGame').value,competition_format:document.getElementById('tournFormat').value,selection_method:method,zone_id:method==='Zone'?(document.getElementById('tournZone').value||null):null,created_by:currentSessionContext.profile.id}).select().single();
+        if(error)throw error; await dataClient.from('tournament_teams').insert(ordered.map((sid,i)=>({tournament_id:t.id,school_id:sid,seed_no:i+1})));
+        hideLoader(); showCenterPopup('success','Created','Tournament created!'); await initTournamentsModule(); document.getElementById('activeTournSelect').value=t.id; await loadTournamentWorkspace(t.id);
+      }catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));}
+    }
+    async function loadTournamentWorkspace(tid){
+      if(!tid){document.getElementById('tournWorkspaceActions').classList.add('hidden');return;}
+      document.getElementById('tournWorkspaceActions').classList.remove('hidden');
+      const[{data:teams},{data:groups},{data:fix}]=await Promise.all([
+        dataClient.from('tournament_teams').select('*,schools(school_code,school_name),tournament_groups(group_name)').eq('tournament_id',tid).order('seed_no'),
+        dataClient.from('tournament_groups').select('*').eq('tournament_id',tid).order('group_name'),
+        dataClient.from('match_fixtures').select('*,home:schools!match_fixtures_home_school_id_fkey(school_code,school_name),away:schools!match_fixtures_away_school_id_fkey(school_code,school_name),tournament_groups(group_name),match_venues(venue_name)').eq('tournament_id',tid).order('match_number')
+      ]);
+      activeTournTeams=teams||[]; activeTournGroups=groups||[]; activeTournFixtures=fix||[];
+      document.getElementById('tournFixturesPreview').innerHTML=activeTournFixtures.length===0?'<p class="text-xs text-slate-500 py-4">No fixtures yet.</p>':`<table class="w-full text-left text-xs"><thead class="bg-amber-50 border-b"><tr><th class="px-3 py-2">#</th><th class="px-3 py-2">Stage</th><th class="px-3 py-2">Home</th><th class="px-3 py-2">Away</th><th class="px-3 py-2">Date & Venue</th><th class="px-3 py-2">Status</th><th class="px-3 py-2 text-right">Del</th></tr></thead><tbody class="divide-y">${activeTournFixtures.map(f=>`<tr><td class="px-3 py-2 font-bold">${f.match_number}</td><td class="px-3 py-2">${escapeHtml(f.stage_name)}</td><td class="px-3 py-2 font-semibold">${f.home?`${f.home.school_code} - ${escapeHtml(f.home.school_name)}`:'TBD'}</td><td class="px-3 py-2 font-semibold">${f.is_bye?'BYE':(f.away?`${f.away.school_code} - ${escapeHtml(f.away.school_name)}`:'TBD')}</td><td class="px-3 py-2">${formatPKDate(f.match_date)} • ${escapeHtml(f.match_venues?.venue_name||'TBD')}</td><td class="px-3 py-2">${f.match_status}</td><td class="px-3 py-2 text-right"><button onclick="deleteSingleFixture('${f.id}')" class="text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td></tr>`).join('')}</tbody></table>`;
+      const stMap={}; activeTournTeams.forEach(t=>{stMap[t.school_id]={name:`${t.schools?.school_code} - ${t.schools?.school_name}`,group:t.tournament_groups?.group_name||'Open',p:0,w:0,l:0,d:0,pts:0};});
+      activeTournFixtures.filter(f=>f.match_status==='Completed'&&!f.is_bye).forEach(f=>{if(stMap[f.home_school_id])stMap[f.home_school_id].p++;if(stMap[f.away_school_id])stMap[f.away_school_id].p++;if(f.is_draw){if(stMap[f.home_school_id]){stMap[f.home_school_id].d++;stMap[f.home_school_id].pts+=1;}if(stMap[f.away_school_id]){stMap[f.away_school_id].d++;stMap[f.away_school_id].pts+=1;}}else if(f.winner_school_id){const l=f.winner_school_id===f.home_school_id?f.away_school_id:f.home_school_id;if(stMap[f.winner_school_id]){stMap[f.winner_school_id].w++;stMap[f.winner_school_id].pts+=2;}if(stMap[l])stMap[l].l++;}});
+      const st=Object.values(stMap).sort((a,b)=>b.pts-a.pts||b.w-a.w);
+      document.getElementById('tournStandingsPreview').innerHTML=`<h5 class="text-xs font-bold mb-2">Standings</h5><table class="w-full text-left text-xs border"><thead class="bg-slate-50 border-b"><tr><th class="px-3 py-2">Team</th><th class="px-3 py-2">Group</th><th class="px-3 py-2">P</th><th class="px-3 py-2">W</th><th class="px-3 py-2">L</th><th class="px-3 py-2">D</th><th class="px-3 py-2">Pts</th></tr></thead><tbody class="divide-y">${st.map(r=>`<tr><td class="px-3 py-1.5 font-semibold">${escapeHtml(r.name)}</td><td class="px-3 py-1.5">${escapeHtml(r.group)}</td><td class="px-3 py-1.5">${r.p}</td><td class="px-3 py-1.5">${r.w}</td><td class="px-3 py-1.5">${r.l}</td><td class="px-3 py-1.5">${r.d}</td><td class="px-3 py-1.5 font-bold">${r.pts}</td></tr>`).join('')}</tbody></table>`;
+      lucide?.createIcons();
+    }
+    async function deleteSingleFixture(fid){ if(!(await showConfirmPopup('Delete Match?','Delete this match fixture?')))return; await dataClient.from('match_fixtures').delete().eq('id',fid); showCenterPopup('success','Deleted','Match deleted.'); await loadTournamentWorkspace(document.getElementById('activeTournSelect').value); }
+    function openGroupManagerModal(){ renderGroupManagerBody(); document.getElementById('groupManagerModal').classList.remove('hidden'); }
+    function renderGroupManagerBody(){ const go='<option value="">Unassigned</option>'+activeTournGroups.map(g=>`<option value="${g.id}">${escapeHtml(g.group_name)}</option>`).join(''); document.getElementById('groupManagerBody').innerHTML=`<div class="flex flex-wrap gap-2">${activeTournGroups.map(g=>`<span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border font-semibold">${escapeHtml(g.group_name)}</span>`).join('')}</div><div class="divide-y border rounded-xl">${activeTournTeams.map(t=>`<div class="p-2.5 flex justify-between items-center"><span><b>${t.schools?.school_code}</b> - ${escapeHtml(t.schools?.school_name)}</span><select onchange="assignTeamGroup('${t.id}',this.value)" class="px-2 py-1 border rounded-lg">${go.replace(`value="${t.group_id}"`,`value="${t.group_id}" selected`)}</select></div>`).join('')}</div>`; }
+    async function handleCreateGroup(){ const tid=document.getElementById('activeTournSelect').value, gn=document.getElementById('newGroupNameInput').value.trim(); if(!tid||!gn)return; await dataClient.from('tournament_groups').insert({tournament_id:tid,group_name:gn}); document.getElementById('newGroupNameInput').value=''; await loadTournamentWorkspace(tid); renderGroupManagerBody(); }
+    async function assignTeamGroup(tid,gid){ await dataClient.from('tournament_teams').update({group_id:gid||null}).eq('id',tid); await loadTournamentWorkspace(document.getElementById('activeTournSelect').value); renderGroupManagerBody(); }
+    async function generateTournamentFixtures(){
+      const tid=document.getElementById('activeTournSelect').value, t=allTournaments.find(x=>x.id===tid); if(!t)return;
+      if(activeTournTeams.length<2)return showCenterPopup('warning','Need Teams','At least 2 teams are required.');
+      let mn=1; const nf=[], mk=(h,a,st,gid=null,r=1)=>({tournament_id:tid,session_id:t.session_id,game_id:t.game_id,match_number:mn++,stage_name:st,group_id:gid,round_number:r,home_school_id:h,away_school_id:a,is_bye:!a,created_by:currentSessionContext.profile.id});
+      const fmt=t.competition_format;
+      if(fmt.includes('Group')&&activeTournGroups.length>0) activeTournGroups.forEach(g=>{const gt=activeTournTeams.filter(x=>x.group_id===g.id).map(x=>x.school_id); for(let i=0;i<gt.length;i++)for(let j=i+1;j<gt.length;j++)nf.push(mk(gt[i],gt[j],'Group Stage',g.id,1));});
+      else if(fmt.includes('Round Robin')||fmt.includes('Home')||fmt.includes('Swiss')){const ids=activeTournTeams.map(x=>x.school_id); for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){nf.push(mk(ids[i],ids[j],fmt.includes('Home')?'Leg 1':'League',null,1));if(fmt.includes('Home'))nf.push(mk(ids[j],ids[i],'Leg 2',null,2));}}
+      else{const ids=activeTournTeams.map(x=>x.school_id); for(let i=0;i<ids.length;i+=2) nf.push(mk(ids[i],ids[i+1]||null,'Knockout Round 1',null,1));}
+      if(!nf.length)return showCenterPopup('warning','Assign Groups','Assign teams to groups first.');
+      showLoader('Generating fixtures...');
+      try{await dataClient.from('match_fixtures').delete().eq('tournament_id',tid).eq('match_status','Scheduled'); const{error}=await dataClient.from('match_fixtures').insert(nf); if(error)throw error; hideLoader(); showCenterPopup('success','Generated',`Generated ${nf.length} fixture(s).`); await loadTournamentWorkspace(tid);}
+      catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));}
+    }
+    async function publishTournament(){ await dataClient.from('tournaments').update({status:'Published'}).eq('id',document.getElementById('activeTournSelect').value); showCenterPopup('success','Published','Tournament published.'); await initTournamentsModule(); }
+    function printTournamentReport(){ const tid=document.getElementById('activeTournSelect').value, t=allTournaments.find(x=>x.id===tid); openPrintPreview(`Tournament Fixtures & Standings: ${t?.tournament_name||''}`,null,document.getElementById('tournFixturesPreview').innerHTML+'<br/>'+document.getElementById('tournStandingsPreview').innerHTML,t?.academic_sessions?.session_name||'',true); }
+
+    // SCHEDULE + WHATSAPP + DELETE
+    async function initSchedulesModule(){
+      const[{data:ts},{data:vs}]=await Promise.all([dataClient.from('tournaments').select('id,tournament_name').order('created_at',{ascending:false}), dataClient.from('match_venues').select('*').eq('is_active',true).order('venue_name')]);
+      allTournaments=ts||[]; allVenues=vs||[];
+      document.getElementById('schedTournFilter').innerHTML='<option value="">All Tournaments</option>'+allTournaments.map(t=>`<option value="${t.id}">${escapeHtml(t.tournament_name)}</option>`).join('');
+      await loadScheduleTable();
+    }
+    async function loadScheduleTable(){
+      const tf=document.getElementById('schedTournFilter').value;
+      let q=dataClient.from('match_fixtures').select('*,tournaments(tournament_name),games(game_name),match_venues(venue_name),home:schools!match_fixtures_home_school_id_fkey(school_code,school_name,whatsapp_number,contact_number),away:schools!match_fixtures_away_school_id_fkey(school_code,school_name,whatsapp_number,contact_number)').eq('is_bye',false).order('match_number');
+      if(tf) q=q.eq('tournament_id',tf);
+      const{data}=await q; allFixtures=data||[];
+      const vo='<option value="">Venue</option>'+allVenues.map(v=>`<option value="${v.id}">${escapeHtml(v.venue_name)}</option>`).join('');
+      const st=['Scheduled','In Progress','Completed','Postponed','Cancelled'];
+      document.getElementById('scheduleTableBody').innerHTML=allFixtures.map(f=>`
+        <tr class="hover:bg-indigo-50/40">
+          <td class="px-3 py-2 font-bold">#${f.match_number}<div class="text-[10px] text-slate-500">${escapeHtml(f.games?.game_name||'')}</div></td>
+          <td class="px-3 py-2 font-semibold">${escapeHtml(f.home?.school_name||'TBD')} <span class="text-slate-400">vs</span> ${escapeHtml(f.away?.school_name||'TBD')}</td>
+          <td class="px-3 py-2"><select id="sch-v-${f.id}" class="border rounded-lg px-2 py-1 bg-white">${vo.replace(`value="${f.venue_id}"`,`value="${f.venue_id}" selected`)}</select></td>
+          <td class="px-3 py-2"><input id="sch-d-${f.id}" type="date" value="${f.match_date||''}" class="border rounded-lg px-2 py-1"/></td>
+          <td class="px-3 py-2"><input id="sch-t-${f.id}" type="time" value="${f.match_time||''}" class="border rounded-lg px-2 py-1"/></td>
+          <td class="px-3 py-2"><select id="sch-s-${f.id}" class="border rounded-lg px-2 py-1 bg-white">${st.map(s=>`<option ${f.match_status===s?'selected':''}>${s}</option>`).join('')}</select></td>
+          <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+            <button onclick="saveMatchSchedule('${f.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"><i data-lucide="save" class="w-3 h-3"></i>Save</button>
+            <button onclick="sendWhatsAppForMatch('${f.id}','home')" title="WhatsApp Home" class="px-2 py-1 rounded-lg bg-green-600 text-white font-semibold inline-flex items-center gap-1"><i data-lucide="message-circle" class="w-3 h-3"></i>H</button>
+            <button onclick="sendWhatsAppForMatch('${f.id}','away')" title="WhatsApp Away" class="px-2 py-1 rounded-lg bg-teal-600 text-white font-semibold inline-flex items-center gap-1"><i data-lucide="message-circle" class="w-3 h-3"></i>A</button>
+            <button onclick="deleteScheduleMatch('${f.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 inline-flex items-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </td>
+        </tr>`).join('');
+      lucide?.createIcons();
+    }
+    function sendWhatsAppForMatch(fid,side){
+      const f=allFixtures.find(x=>x.id===fid); if(!f)return;
+      const sch=side==='home'?f.home:f.away, opp=side==='home'?f.away:f.home;
+      const vid=document.getElementById('sch-v-'+fid)?.value, vName=allVenues.find(v=>v.id===vid)?.venue_name||f.match_venues?.venue_name||'TBD';
+      const dt=document.getElementById('sch-d-'+fid)?.value||f.match_date, tm=document.getElementById('sch-t-'+fid)?.value||f.match_time;
+      sendMatchWhatsApp(sch?.whatsapp_number||sch?.contact_number, sch?.school_name||'School', opp?.school_name||'TBD', f.games?.game_name||'', f.match_number, dt, tm, vName, f.tournaments?.tournament_name||'Tournament');
+    }
+    async function saveMatchSchedule(fid){ showLoader('Saving...'); try{const{error}=await dataClient.from('match_fixtures').update({venue_id:document.getElementById('sch-v-'+fid).value||null,match_date:document.getElementById('sch-d-'+fid).value||null,match_time:document.getElementById('sch-t-'+fid).value||null,match_status:document.getElementById('sch-s-'+fid).value,updated_by:currentSessionContext.profile.id}).eq('id',fid);if(error)throw error;hideLoader();showCenterPopup('success','Saved','Schedule updated.');}catch(err){hideLoader();showCenterPopup('error','Conflict / Error',sanitizeError(err));} }
+    async function deleteScheduleMatch(fid){ if(!(await showConfirmPopup('Delete Match?','Remove this scheduled match?')))return; await dataClient.from('match_fixtures').delete().eq('id',fid); showCenterPopup('success','Deleted','Match deleted.'); await loadScheduleTable(); }
+
+    // MATCH RECORDS
+    async function initMatchRecordsModule(){ const{data}=await dataClient.from('match_fixtures').select('*,games(game_name),tournaments(tournament_name),home:schools!match_fixtures_home_school_id_fkey(id,school_code,school_name),away:schools!match_fixtures_away_school_id_fkey(id,school_code,school_name)').eq('is_bye',false).order('match_date',{ascending:false}); allFixtures=data||[]; document.getElementById('recordFixtureSelect').innerHTML='<option value="">Select Match</option>'+allFixtures.map(f=>`<option value="${f.id}">#${f.match_number} [${escapeHtml(f.games?.game_name||'')}] ${escapeHtml(f.home?.school_name||'')} vs ${escapeHtml(f.away?.school_name||'')}</option>`).join(''); }
+    async function loadMatchRecordEditor(){
+      const fid=document.getElementById('recordFixtureSelect').value, cont=document.getElementById('matchRecordEditorContainer'), f=allFixtures.find(x=>x.id===fid);
+      if(!f){cont.innerHTML='Select a match.';return;}
+      const gn=(f.games?.game_name||'').toLowerCase(), {data:ps}=await dataClient.from('students').select('id,school_id,student_name').in('school_id',[f.home_school_id,f.away_school_id]).eq('game_id',f.game_id).eq('session_id',f.session_id).is('deleted_at',null);
+      const po='<option value="">Select Player</option>'+(ps||[]).map(p=>`<option value="${p.id}" data-sid="${p.school_id}">${escapeHtml(p.student_name)}</option>`).join('');
+      let sh='';
+      if(gn.includes('cricket')) sh=`<div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-emerald-50/50 rounded-xl border"><div><h5 class="font-bold mb-2">1st Innings (${escapeHtml(f.home?.school_name||'')})</h5><div class="grid grid-cols-3 gap-2"><input id="crk1Runs" type="number" placeholder="Runs" class="p-2 border rounded bg-white"/><input id="crk1Wkts" type="number" placeholder="Wkts" class="p-2 border rounded bg-white"/><input id="crk1Overs" type="number" step="0.1" placeholder="Overs" class="p-2 border rounded bg-white"/><input id="crk1Wides" type="number" placeholder="Wides" class="p-2 border rounded bg-white"/><input id="crk1Nb" type="number" placeholder="No Balls" class="p-2 border rounded bg-white"/><input id="crk1Byes" type="number" placeholder="Byes/LB" class="p-2 border rounded bg-white"/></div></div><div><h5 class="font-bold mb-2">2nd Innings (${escapeHtml(f.away?.school_name||'')})</h5><div class="grid grid-cols-3 gap-2"><input id="crk2Runs" type="number" placeholder="Runs" class="p-2 border rounded bg-white"/><input id="crk2Wkts" type="number" placeholder="Wkts" class="p-2 border rounded bg-white"/><input id="crk2Overs" type="number" step="0.1" placeholder="Overs" class="p-2 border rounded bg-white"/><input id="crk2Wides" type="number" placeholder="Wides" class="p-2 border rounded bg-white"/><input id="crk2Nb" type="number" placeholder="No Balls" class="p-2 border rounded bg-white"/><input id="crk2Byes" type="number" placeholder="Byes/LB" class="p-2 border rounded bg-white"/></div></div></div><div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl border"><div><h5 class="font-bold mb-2">Top Batsman</h5><div class="grid grid-cols-2 gap-2"><select id="crkBatStu" class="col-span-2 p-2 border rounded bg-white">${po}</select><input id="crkBatRuns" type="number" placeholder="Runs" class="p-2 border rounded bg-white"/><input id="crkBatBalls" type="number" placeholder="Balls" class="p-2 border rounded bg-white"/><input id="crkBat4" type="number" placeholder="4s" class="p-2 border rounded bg-white"/><input id="crkBat6" type="number" placeholder="6s" class="p-2 border rounded bg-white"/></div></div><div><h5 class="font-bold mb-2">Top Bowler</h5><div class="grid grid-cols-2 gap-2"><select id="crkBowlStu" class="col-span-2 p-2 border rounded bg-white">${po}</select><input id="crkBowlOv" type="number" step="0.1" placeholder="Overs" class="p-2 border rounded bg-white"/><input id="crkBowlMaid" type="number" placeholder="Maidens" class="p-2 border rounded bg-white"/><input id="crkBowlRuns" type="number" placeholder="Runs" class="p-2 border rounded bg-white"/><input id="crkBowlWkt" type="number" placeholder="Wickets" class="p-2 border rounded bg-white"/></div></div></div>`;
+      else if(gn.includes('football')) sh=`<div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-blue-50/50 rounded-xl border"><select id="fbPlayer" class="col-span-2 p-2 border rounded bg-white">${po}</select><input id="fbGoals" type="number" placeholder="Goals" class="p-2 border rounded bg-white"/><input id="fbAssists" type="number" placeholder="Assists" class="p-2 border rounded bg-white"/><input id="fbYellow" type="number" placeholder="Yellow Cards" class="p-2 border rounded bg-white"/><input id="fbRed" type="number" placeholder="Red Cards" class="p-2 border rounded bg-white"/><input id="fbSaves" type="number" placeholder="GK Saves" class="p-2 border rounded bg-white"/><input id="fbDur" type="number" value="90" class="p-2 border rounded bg-white"/></div>`;
+      else if(gn.includes('volleyball')||gn.includes('badminton')) sh=`<div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-amber-50/50 rounded-xl border"><input id="setScoresText" placeholder="Set Scores (25-20, 25-18)" class="col-span-2 p-2 border rounded bg-white"/><input id="homeSets" type="number" placeholder="Home Sets Won" class="p-2 border rounded bg-white"/><input id="awaySets" type="number" placeholder="Away Sets Won" class="p-2 border rounded bg-white"/></div>`;
+      else if(gn.includes('tug')) sh=`<div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-rose-50/50 rounded-xl border"><input id="towWeight" placeholder="Weight Category" class="p-2 border rounded bg-white"/><input id="towRounds" placeholder="Rounds (R1:Home)" class="p-2 border rounded bg-white"/><input id="towHomeW" type="number" placeholder="Home Rounds Won" class="p-2 border rounded bg-white"/><input id="towAwayW" type="number" placeholder="Away Rounds Won" class="p-2 border rounded bg-white"/></div>`;
+      else sh=`<div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-purple-50/50 rounded-xl border"><select id="athPlayer" class="col-span-2 p-2 border rounded bg-white">${po}</select><input id="athEvent" placeholder="Event (100m)" class="p-2 border rounded bg-white"/><input id="athTimeDist" placeholder="Time/Dist" class="p-2 border rounded bg-white"/><input id="athPos" type="number" placeholder="Rank" class="p-2 border rounded bg-white"/><select id="athMedal" class="p-2 border rounded bg-white"><option>Gold</option><option>Silver</option><option>Bronze</option></select></div>`;
+      cont.innerHTML=`<form onsubmit="handleSaveMatchRecord(event,'${f.id}')" class="space-y-4">${sh}<div class="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-white border rounded-xl"><div><label class="block font-semibold mb-1">Winner</label><select id="recWinner" class="w-full p-2 border rounded-xl bg-white"><option value="">Draw / Tie</option><option value="${f.home_school_id}">${escapeHtml(f.home?.school_name||'')}</option><option value="${f.away_school_id}">${escapeHtml(f.away?.school_name||'')}</option></select></div><div><label class="block font-semibold mb-1">Player of the Match</label><select id="recPom" class="w-full p-2 border rounded-xl bg-white">${po}</select></div><div><label class="block font-semibold mb-1">Result Summary *</label><input id="recSummary" required value="${escapeHtml(f.result_summary||'')}" placeholder="Won by 24 runs" class="w-full p-2 border rounded-xl"/></div></div><div class="flex justify-end"><button type="submit" class="psa-btn-primary px-5 py-2.5 rounded-xl font-semibold inline-flex items-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i>Save Match Record</button></div></form>`;
+      lucide?.createIcons();
+    }
+    async function handleSaveMatchRecord(e,fid){
+      e.preventDefault(); const f=allFixtures.find(x=>x.id===fid); if(!f)return;
+      const gn=(f.games?.game_name||'').toLowerCase(), win=document.getElementById('recWinner').value||null; showLoader('Saving...');
+      try{
+        if(gn.includes('cricket')){
+          const{data:i1,error:e1}=await dataClient.from('cricket_innings').upsert({fixture_id:fid,school_id:f.home_school_id,innings_no:1,total_runs:+document.getElementById('crk1Runs').value||0,total_wickets:+document.getElementById('crk1Wkts').value||0,overs_played:+document.getElementById('crk1Overs').value||0,wides:+document.getElementById('crk1Wides').value||0,no_balls:+document.getElementById('crk1Nb').value||0,byes:+document.getElementById('crk1Byes').value||0},{onConflict:'fixture_id,innings_no'}).select().single(); if(e1)throw e1;
+          await dataClient.from('cricket_innings').upsert({fixture_id:fid,school_id:f.away_school_id,innings_no:2,total_runs:+document.getElementById('crk2Runs').value||0,total_wickets:+document.getElementById('crk2Wkts').value||0,overs_played:+document.getElementById('crk2Overs').value||0,wides:+document.getElementById('crk2Wides').value||0,no_balls:+document.getElementById('crk2Nb').value||0,byes:+document.getElementById('crk2Byes').value||0},{onConflict:'fixture_id,innings_no'});
+          const bat=document.getElementById('crkBatStu'); if(bat.value) await dataClient.from('cricket_batting_scores').insert({fixture_id:fid,innings_id:i1.id,school_id:bat.options[bat.selectedIndex].dataset.sid,student_id:bat.value,player_name_snapshot:bat.options[bat.selectedIndex].text,runs_scored:+document.getElementById('crkBatRuns').value||0,balls_faced:+document.getElementById('crkBatBalls').value||0,fours:+document.getElementById('crkBat4').value||0,sixes:+document.getElementById('crkBat6').value||0});
+          const bwl=document.getElementById('crkBowlStu'); if(bwl.value) await dataClient.from('cricket_bowling_scores').insert({fixture_id:fid,innings_id:i1.id,school_id:bwl.options[bwl.selectedIndex].dataset.sid,student_id:bwl.value,player_name_snapshot:bwl.options[bwl.selectedIndex].text,overs_bowled:+document.getElementById('crkBowlOv').value||0,maidens:+document.getElementById('crkBowlMaid').value||0,runs_conceded:+document.getElementById('crkBowlRuns').value||0,wickets_taken:+document.getElementById('crkBowlWkt').value||0});
+        } else if(gn.includes('football')){ const fb=document.getElementById('fbPlayer'); if(fb.value) await dataClient.from('football_match_statistics').insert({fixture_id:fid,school_id:fb.options[fb.selectedIndex].dataset.sid,student_id:fb.value,player_name_snapshot:fb.options[fb.selectedIndex].text,goals:+document.getElementById('fbGoals').value||0,assists:+document.getElementById('fbAssists').value||0,yellow_cards:+document.getElementById('fbYellow').value||0,red_cards:+document.getElementById('fbRed').value||0,saves:+document.getElementById('fbSaves').value||0,match_duration_mins:+document.getElementById('fbDur').value||90}); }
+        else if(gn.includes('volleyball')) await dataClient.from('volleyball_match_statistics').upsert({fixture_id:fid,set_scores_json:[document.getElementById('setScoresText').value],home_sets_won:+document.getElementById('homeSets').value||0,away_sets_won:+document.getElementById('awaySets').value||0},{onConflict:'fixture_id'});
+        else if(gn.includes('badminton')) await dataClient.from('badminton_match_statistics').upsert({fixture_id:fid,set_scores_json:[document.getElementById('setScoresText').value]},{onConflict:'fixture_id'});
+        else if(gn.includes('tug')) await dataClient.from('tug_of_war_results').upsert({fixture_id:fid,weight_category:document.getElementById('towWeight').value,rounds_json:[document.getElementById('towRounds').value],home_rounds_won:+document.getElementById('towHomeW').value||0,away_rounds_won:+document.getElementById('towAwayW').value||0},{onConflict:'fixture_id'});
+        else{ const ae=document.getElementById('athPlayer'); if(ae?.value) await dataClient.from('athletics_results').insert({fixture_id:fid,school_id:ae.options[ae.selectedIndex].dataset.sid,student_id:ae.value,player_name_snapshot:ae.options[ae.selectedIndex].text,event_name:document.getElementById('athEvent').value||'Track Event',time_val:document.getElementById('athTimeDist').value,position_rank:+document.getElementById('athPos').value||1,medal:document.getElementById('athMedal').value}); }
+        const{error}=await dataClient.from('match_fixtures').update({match_status:'Completed',winner_school_id:win,is_draw:!win,result_summary:document.getElementById('recSummary').value.trim(),player_of_match_student_id:document.getElementById('recPom').value||null,updated_by:currentSessionContext.profile.id}).eq('id',fid);
+        if(error)throw error; hideLoader(); showCenterPopup('success','Saved','Match result saved.');
+      }catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));}
+    }
+
+    // REPORTS
+    async function initReportsModule(){ await loadSportsAndSessionLookups(); document.getElementById('reportSessionFilter').innerHTML='<option value="">All Sessions</option>'+allSessions.map(s=>`<option value="${s.id}">${escapeHtml(s.session_name)}</option>`).join(''); }
+    async function generateSelectedReport(){
+      const type=document.getElementById('reportTypeSelect').value, sess=document.getElementById('reportSessionFilter').value; let title='', cols=[], rows=[]; showLoader('Generating...');
+      try{
+        if(type.startsWith('schools_')){const{data}=await dataClient.from('schools').select('school_code,school_name,school_status,principal_name,contact_number,zones(zone_name)').is('deleted_at',null).order('school_code');title='Schools Report';cols=['ID','Name','Status','Principal','Zone','Contact'];rows=(data||[]).map(s=>[s.school_code,s.school_name,s.school_status,s.principal_name,s.zones?.zone_name||'—',s.contact_number]);}
+        else if(type.startsWith('stu_')){let q=dataClient.from('students').select('enrollment_no,student_name,father_name,class_name,date_of_birth,gender,team_status,schools(school_code,school_name),games(game_name)').is('deleted_at',null);if(sess)q=q.eq('session_id',sess);if(type==='stu_captains')q=q.in('team_status',['Captain','Vice Captain']);const{data}=await q.order('enrollment_no');title='Student Athletes Report';cols=['Enrollment','School','Student','Father','Class','DOB','Gender','Game','Status'];rows=(data||[]).map(r=>[r.enrollment_no,`${r.schools?.school_code||''} ${r.schools?.school_name||''}`,r.student_name,r.father_name,r.class_name,formatPKDate(r.date_of_birth),r.gender,r.games?.game_name||'',r.team_status]);}
+        else if(type==='match_schedule'){const{data}=await dataClient.from('match_fixtures').select('match_number,stage_name,match_date,match_status,result_summary,games(game_name),home:schools!match_fixtures_home_school_id_fkey(school_name),away:schools!match_fixtures_away_school_id_fkey(school_name)').order('match_number');title='Match Schedule & Results';cols=['#','Game','Stage','Home','Away','Date','Status','Result'];rows=(data||[]).map(m=>[m.match_number,m.games?.game_name||'',m.stage_name,m.home?.school_name||'TBD',m.away?.school_name||'TBD',formatPKDate(m.match_date),m.match_status,m.result_summary||'—']);}
+        else if(type==='cricket_bat'){const{data}=await dataClient.from('cricket_batting_scores').select('player_name_snapshot,runs_scored,balls_faced,fours,sixes,strike_rate,schools(school_name)').order('runs_scored',{ascending:false});title='Cricket Batting Stats';cols=['Player','School','Runs','Balls','4s','6s','SR'];rows=(data||[]).map(r=>[r.player_name_snapshot,r.schools?.school_name||'',r.runs_scored,r.balls_faced,r.fours,r.sixes,r.strike_rate]);}
+        else if(type==='cricket_bowl'){const{data}=await dataClient.from('cricket_bowling_scores').select('player_name_snapshot,overs_bowled,maidens,runs_conceded,wickets_taken,economy_rate,schools(school_name)').order('wickets_taken',{ascending:false});title='Cricket Bowling Stats';cols=['Bowler','School','Overs','Maidens','Runs','Wkts','Econ'];rows=(data||[]).map(r=>[r.player_name_snapshot,r.schools?.school_name||'',r.overs_bowled,r.maidens,r.runs_conceded,r.wickets_taken,r.economy_rate]);}
+        else if(type==='football_stats'){const{data}=await dataClient.from('football_match_statistics').select('player_name_snapshot,goals,assists,yellow_cards,red_cards,saves,schools(school_name)').order('goals',{ascending:false});title='Football Statistics';cols=['Player','School','Goals','Assists','YC','RC','Saves'];rows=(data||[]).map(r=>[r.player_name_snapshot,r.schools?.school_name||'',r.goals,r.assists,r.yellow_cards,r.red_cards,r.saves]);}
+        else if(type==='login_history'){const{data}=await dataClient.from('login_history').select('email,school_name,login_at,logout_at,login_status,browser_info').order('login_at',{ascending:false}).limit(150);title='Login History Report';cols=['Email','School','Login (PKT)','Logout (PKT)','Status','Browser'];rows=(data||[]).map(r=>[r.email,r.school_name||'Admin',formatPKDateTime(r.login_at),r.logout_at?formatPKDateTime(r.logout_at):'—',r.login_status,r.browser_info||'']);}
+        else{const{data}=await dataClient.from('audit_logs').select('created_at,user_email,module_name,action_type,details').order('created_at',{ascending:false}).limit(150);title='User Activity Report';cols=['Time (PKT)','User','Module','Action','Details'];rows=(data||[]).map(r=>[formatPKDateTime(r.created_at),r.user_email||'System',r.module_name,r.action_type,r.details||'']);}
+        lastReportData={title,cols,rows};
+        document.getElementById('reportPreviewContainer').innerHTML=`<table style="width:100%;border-collapse:collapse;" class="w-full text-left text-xs"><thead class="bg-slate-100"><tr>${cols.map(c=>`<th style="border:1px solid #000;padding:6px;">${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td style="border:1px solid #000;padding:5px;">${escapeHtml(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      } finally { hideLoader(); }
+    }
+    function exportReportExcel(){ if(!lastReportData.rows.length)return showCenterPopup('warning','Generate First','Click Generate first.'); logUi('Reports','EXPORT',lastReportData.title); const ws=XLSX.utils.aoa_to_sheet([lastReportData.cols,...lastReportData.rows]); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Report'); XLSX.writeFile(wb,`${lastReportData.title.replace(/\s+/g,'_')}.xlsx`); showCenterPopup('success','Exported','Excel downloaded.'); }
+    function printGeneratedReport(){ if(!lastReportData.rows.length)return showCenterPopup('warning','Generate First','Click Generate first.'); openPrintPreview(lastReportData.title,currentSessionContext.school,document.getElementById('reportPreviewContainer').innerHTML,'Active',lastReportData.cols.length>=7); }
+
+    // SETTINGS & AUDIT LOGS
+    function switchSettingsTab(t){ ['reg_dates','sessions','games','zones_venues'].forEach(k=>{document.getElementById('settingsTab-'+k).classList.toggle('hidden',k!==t);const b=document.getElementById('stabBtn-'+k);b.classList.toggle('psa-btn-primary',k===t);b.classList.toggle('text-slate-600',k!==t);}); }
+    async function initSettingsModule(){
+      await Promise.all([refreshRegistrationStatus(), loadSportsAndSessionLookups()]);
+      const[{data:z},{data:v}]=await Promise.all([dataClient.from('zones').select('*').order('zone_name'), dataClient.from('match_venues').select('*').order('venue_name')]);
+      allZones=z||[]; allVenues=v||[];
+      document.getElementById('regSettingId').value=registrationStatus.id||''; document.getElementById('regStartInput').value=registrationStatus.registration_start_date||''; document.getElementById('regEndInput').value=registrationStatus.registration_end_date||''; document.getElementById('regEnabledInput').value=String(registrationStatus.is_enabled);
+      document.getElementById('sessionsTableBody').innerHTML=allSessions.map(s=>`<tr><td class="px-3 py-2 font-bold">${s.session_name}</td><td class="px-3 py-2">${formatPKDate(s.start_date)}</td><td class="px-3 py-2">${formatPKDate(s.end_date)}</td><td class="px-3 py-2">${s.is_current?'Current':''} ${s.is_upcoming?'Upcoming':''}</td><td class="px-3 py-2 text-right"><button onclick="setSessionCurrent('${s.id}')" class="text-emerald-700 mr-2">Set Current</button><button onclick="deleteSessionSafe('${s.id}')" class="text-rose-600">Del</button></td></tr>`).join('');
+      document.getElementById('gamesSettingsList').innerHTML=allGames.map(g=>`<div class="py-2 flex justify-between text-xs"><b>${escapeHtml(g.game_name)} (${g.game_code})</b><button onclick="deleteGame('${g.id}')" class="text-rose-600">Del</button></div>`).join('');
+      const pSel=document.getElementById('posGameSelect'), pv=pSel.value; pSel.innerHTML=allGames.map(g=>`<option value="${g.id}">${escapeHtml(g.game_name)}</option>`).join(''); if(pv)pSel.value=pv; loadPositionsSettingsList();
+      document.getElementById('zonesSettingsList').innerHTML=allZones.map(x=>`<div class="py-2 flex justify-between text-xs"><span>${escapeHtml(x.zone_name)}</span><button onclick="deleteZone('${x.id}')" class="text-rose-600">Del</button></div>`).join('');
+      document.getElementById('venuesSettingsList').innerHTML=allVenues.map(x=>`<div class="py-2 flex justify-between text-xs"><span>${escapeHtml(x.venue_name)}</span><button onclick="deleteVenue('${x.id}')" class="text-rose-600">Del</button></div>`).join('');
+    }
+    async function handleSaveRegSettings(e){ e.preventDefault(); const id=document.getElementById('regSettingId').value, p={registration_start_date:document.getElementById('regStartInput').value,registration_end_date:document.getElementById('regEndInput').value,is_enabled:document.getElementById('regEnabledInput').value==='true'}; try{if(id)await dataClient.from('registration_settings').update(p).eq('id',id);else await dataClient.from('registration_settings').insert(p);await refreshRegistrationStatus();showCenterPopup('success','Saved','Registration dates updated.');}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
+    async function handleAddSession(e){ e.preventDefault(); const y=+document.getElementById('newSessionStartYear').value, c=document.getElementById('newSessionCurrent').value==='true', u=document.getElementById('newSessionUpcoming').value==='true'; try{if(c)await dataClient.from('academic_sessions').update({is_current:false}).eq('is_current',true);const{error}=await dataClient.from('academic_sessions').insert({session_name:`${y}-${y+1}`,start_date:`${y}-04-01`,end_date:`${y+1}-03-31`,is_current:c,is_upcoming:u});if(error)throw error;showCenterPopup('success','Added',`Session ${y}-${y+1} added.`);await initSettingsModule();}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
+    async function setSessionCurrent(id){ await dataClient.from('academic_sessions').update({is_current:false}).eq('is_current',true); await dataClient.from('academic_sessions').update({is_current:true}).eq('id',id); showCenterPopup('success','Updated','Current session set.'); await initSettingsModule(); }
+    async function deleteSessionSafe(id){ try{const{error}=await dataClient.from('academic_sessions').delete().eq('id',id);if(error)throw error;showCenterPopup('success','Deleted','Session deleted.');await initSettingsModule();}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
+    function loadPositionsSettingsList(){ const gid=document.getElementById('posGameSelect').value; document.getElementById('positionsSettingsList').innerHTML=allPositions.filter(p=>p.game_id===gid).map(p=>`<div class="py-1.5 flex justify-between text-xs"><span>${escapeHtml(p.position_name)}</span><button onclick="deletePosition('${p.id}')" class="text-rose-600">Del</button></div>`).join(''); }
+    async function handleAddGame(e){ e.preventDefault(); try{const{error}=await dataClient.from('games').insert({game_name:document.getElementById('newGameName').value.trim(),game_code:document.getElementById('newGameCode').value.trim().toUpperCase()});if(error)throw error;document.getElementById('newGameName').value='';document.getElementById('newGameCode').value='';showCenterPopup('success','Added','Game added.');await initSettingsModule();}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
+    async function deleteGame(id){ try{await dataClient.from('games').delete().eq('id',id);await initSettingsModule();}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
+    async function handleAddPosition(e){ e.preventDefault(); try{await dataClient.from('game_positions').insert({game_id:document.getElementById('posGameSelect').value,position_name:document.getElementById('newPositionName').value.trim()});document.getElementById('newPositionName').value='';showCenterPopup('success','Added','Position added.');await initSettingsModule();}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
+    async function deletePosition(id){ await dataClient.from('game_positions').delete().eq('id',id); await initSettingsModule(); }
+    async function handleAddZone(e){ e.preventDefault(); await dataClient.from('zones').insert({zone_name:document.getElementById('newZoneName').value.trim(),zone_code:document.getElementById('newZoneCode').value.trim()||null}); document.getElementById('newZoneName').value=''; showCenterPopup('success','Added','Zone added.'); await initSettingsModule(); }
+    async function deleteZone(id){ await dataClient.from('zones').delete().eq('id',id); await initSettingsModule(); }
+    async function handleAddVenue(e){ e.preventDefault(); await dataClient.from('match_venues').insert({venue_name:document.getElementById('newVenueName').value.trim()}); document.getElementById('newVenueName').value=''; showCenterPopup('success','Added','Venue added.'); await initSettingsModule(); }
+    async function deleteVenue(id){ await dataClient.from('match_venues').delete().eq('id',id); await initSettingsModule(); }
+
+    async function loadAuditLogsModule(){ const{data}=await dataClient.from('audit_logs').select('*').order('created_at',{ascending:false}).limit(250); allAuditLogs=data||[]; filterAuditTable(); }
+    function filterAuditTable(){
+      const q=(document.getElementById('auditFilterText').value||'').toLowerCase(), act=document.getElementById('auditFilterAction').value, df=document.getElementById('auditFilterFrom').value, dt=document.getElementById('auditFilterTo').value;
+      const list=allAuditLogs.filter(a=>{const d=a.created_at.slice(0,10); return (!act||a.action_type===act)&&(!df||d>=df)&&(!dt||d<=dt)&&(!q||(a.user_email||'').toLowerCase().includes(q)||a.module_name.toLowerCase().includes(q)||(a.details||'').toLowerCase().includes(q));});
+      document.getElementById('auditLogsTableBody').innerHTML=list.map(a=>`<tr><td class="px-3 py-2 whitespace-nowrap">${formatPKDateTime(a.created_at)}</td><td class="px-3 py-2">${escapeHtml(a.user_email||'System')}</td><td class="px-3 py-2 font-semibold">${escapeHtml(a.module_name)}</td><td class="px-3 py-2"><span class="px-2 py-0.5 rounded bg-slate-100">${escapeHtml(a.action_type)}</span></td><td class="px-3 py-2 text-slate-600">${escapeHtml(a.details||'')}</td></tr>`).join('');
+    }
+    function exportAuditExcel(){ logUi('Audit Logs','EXPORT','Exported Audit Logs'); const ws=XLSX.utils.json_to_sheet(allAuditLogs.map(a=>({'Date (PKT)':formatPKDateTime(a.created_at),'User':a.user_email||'','Module':a.module_name,'Action':a.action_type,'Details':a.details||''}))); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'AuditLogs'); XLSX.writeFile(wb,'PSA_Audit_Logs.xlsx'); showCenterPopup('success','Exported','Audit logs downloaded.'); }
+
+    // BOOTSTRAP
+    async function loadAuthenticatedPortal(){
+      const{data:sd}=await dataClient.auth.getSession();
+      if(!sd?.session){hideLoader();document.getElementById('authView').classList.remove('hidden');document.getElementById('appView').classList.add('hidden');return;}
+      const{data:ctx,error}=await dataClient.rpc('fn_get_my_session_context');
+      if(error||!ctx||ctx.profile_missing||ctx.profile.account_status!=='Active'){await dataClient.auth.signOut();hideLoader();document.getElementById('authView').classList.remove('hidden');document.getElementById('appView').classList.add('hidden');return;}
+      currentSessionContext=ctx; changeTheme(ctx.theme_key||localStorage.getItem('psa_bara_theme')||'psa-emerald',false);
+      const roles=(ctx.roles||[]).map(r=>r.role_name).join(', ')||(ctx.is_main_admin?'Main Admin':'User');
+      document.getElementById('headerUserName').textContent=ctx.profile.full_name; document.getElementById('headerUserRole').textContent=roles;
+      document.getElementById('dashRoleBadge').textContent=roles;
+      if(ctx.school){
+        document.getElementById('sidebarBrandTitle').textContent=ctx.school.school_name; document.getElementById('sidebarBrandSub').textContent=`School ID: ${ctx.school.school_code}`;
+        document.getElementById('headerTitle').textContent=`${ctx.school.school_name} (ID: ${ctx.school.school_code})`; document.getElementById('headerSubTitle').textContent=`Principal: ${ctx.school.principal_name} | ${APP_CONFIG.defaultOrgName}`;
+        document.getElementById('dashMainTitle').textContent=ctx.school.school_name; document.getElementById('dashSubtitle').textContent=`School ID: ${ctx.school.school_code} • Principal: ${ctx.school.principal_name}`;
+        const lg=ctx.school.logo_url||APP_CONFIG.defaultLogoUrl; document.getElementById('sidebarSchoolOrOrgLogo').src=lg; document.getElementById('dashLogo').src=lg;
+      } else {
+        document.getElementById('sidebarBrandTitle').textContent='PSA Bara, Khyber'; document.getElementById('sidebarBrandSub').textContent='Central Administration';
+        document.getElementById('headerTitle').textContent=APP_CONFIG.defaultOrgName; document.getElementById('headerSubTitle').textContent='Central Main Administrator Portal';
+        document.getElementById('dashMainTitle').textContent=ctx.profile.full_name; document.getElementById('dashSubtitle').textContent='Central Administration — Full Multi-School Access';
+        document.getElementById('sidebarSchoolOrOrgLogo').src=APP_CONFIG.defaultLogoUrl; document.getElementById('dashLogo').src=APP_CONFIG.defaultLogoUrl;
+      }
+      document.getElementById('loginHistoryBody').innerHTML=(ctx.recent_logins||[]).map(r=>`<tr><td class="px-4 py-2">${formatPKDateTime(r.login_at)}</td><td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.login_status==='Success'?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-800'}">${r.login_status}</span></td><td class="px-4 py-2">${escapeHtml(r.browser_info||'')} • ${escapeHtml(r.device_info||'')}</td><td class="px-4 py-2">${r.logout_at?formatPKDateTime(r.logout_at):'Active'}</td></tr>`).join('');
+      document.getElementById('authView').classList.add('hidden'); document.getElementById('appView').classList.remove('hidden');
+      await refreshRegistrationStatus(); await navigateSection('dashboard');
+    }
+    async function initApp(){
+      const yr=new Date().getFullYear(); document.getElementById('authFooterYear').textContent=yr; document.getElementById('appFooterYear').textContent=yr;
+      setInterval(()=>{const el=document.getElementById('dashPkClock');if(el)el.textContent=formatPKDateTime(new Date());},1000);
+      changeTheme(localStorage.getItem('psa_bara_theme')||'psa-emerald',false);
+      if(localStorage.getItem('psa_remember_me')==='1'){document.getElementById('rememberMeCheckbox').checked=true;document.getElementById('loginEmail').value=localStorage.getItem('psa_remembered_email')||'';}
+      if(localStorage.getItem('psa_remember_me')==='0'&&!sessionStorage.getItem('psa_session_only')) await dataClient.auth.signOut();
+      dataClient.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){document.getElementById('appView').classList.add('hidden');document.getElementById('authView').classList.remove('hidden');switchAuthSubView('recovery');}});
+      await loadAuthenticatedPortal(); lucide?.createIcons();
+    }
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
