@@ -26,7 +26,8 @@
     #appSidebar.sidebar-collapsed { width:4.75rem; }
     #appSidebar.sidebar-collapsed .nav-label,
     #appSidebar.sidebar-collapsed .brand-text,
-    #appSidebar.sidebar-collapsed .theme-label { display:none; }
+    #appSidebar.sidebar-collapsed .theme-label,
+    #appSidebar.sidebar-collapsed .nav-badge { display:none; }
     #appSidebar.sidebar-collapsed .nav-btn { justify-content:center; padding-left:0; padding-right:0; }
 
     @keyframes popIn { 0% { opacity:0; transform:scale(0.88); } 100% { opacity:1; transform:scale(1); } }
@@ -146,12 +147,30 @@
     </aside>
 
     <div class="flex-1 flex flex-col min-w-0">
-      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 sticky top-0 z-20 shadow-sm">
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-20 shadow-sm">
         <div class="flex items-center gap-3 min-w-0">
           <button onclick="handleHeaderMenuClick()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="menu" class="w-5 h-5"></i></button>
           <div class="min-w-0"><h2 id="headerTitle" class="text-sm sm:text-base font-bold truncate">Private School Association (PSA) Bara, Khyber</h2><p id="headerSubTitle" class="text-xs text-slate-500 truncate">Portal</p></div>
         </div>
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <!-- SCHOOL HEADER PAYMENT STATUS PILL (Shown ONLY during registration dates) -->
+          <button id="schoolPayStatusBadge" type="button" onclick="navigateSection('renewal')" class="hidden px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition"></button>
+
+          <!-- ADMIN HEADER: PENDING REGISTRATIONS & RECEIPTS BUTTON -->
+          <button id="adminPendingHeaderBtn" type="button" onclick="openAdminApprovalsModal()" title="Pending School Approvals & Receipts"
+                  class="hidden relative px-3 py-2 rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="receipt" class="w-4 h-4 text-amber-600"></i>
+            <span class="hidden md:inline">Approvals</span>
+            <span id="adminPendingCountBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white min-w-[18px] text-center">0</span>
+          </button>
+
+          <!-- SCHOOL HEADER: NOTIFICATIONS BELL ICON BUTTON -->
+          <button id="schoolBellHeaderBtn" type="button" onclick="openSchoolNotificationsModal()" title="Notifications"
+                  class="hidden relative p-2.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 shadow-sm">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="schoolNotifCountBadge" class="hidden -top-1.5 -right-1.5 absolute px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white min-w-[18px] text-center shadow">0</span>
+          </button>
+
           <div class="hidden sm:block text-right"><div id="headerUserName" class="text-xs font-bold">User</div><div id="headerUserRole" class="text-[11px] text-slate-500">Role</div></div>
           <button onclick="openChangePasswordModal()" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="key-round" class="w-3.5 h-3.5"></i><span class="hidden md:inline">Password</span></button>
           <button onclick="handleLogout()" class="px-3 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"><i data-lucide="log-out" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Logout</span></button>
@@ -215,7 +234,7 @@
               <input type="hidden" id="schoolEditId" /><input type="hidden" id="schoolExistingLogoUrl" /><input type="hidden" id="schoolExistingLogoPath" />
               <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div><label class="block text-xs font-semibold mb-1">School ID (Auto)</label><div class="relative"><i data-lucide="hash" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolCodeInput" readonly class="w-full pl-9 pr-3 py-2 text-sm font-mono font-bold rounded-xl border bg-slate-100" /></div></div>
-                <div class="md:col-span-2"><label class="block text-xs font-semibold mb-1">School Name *</label><div class="relative"><i data-lucide="building-2" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolNameInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
+                <div class="md:col-span-2"><label class="block text-xs font-semibold mb-1">School Name (BLOCK LETTERS) *</label><div class="relative"><i data-lucide="building-2" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolNameInput" required oninput="this.value=this.value.toUpperCase()" class="uppercase w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
                 <div><label class="block text-xs font-semibold mb-1">School Status *</label><div class="relative"><i data-lucide="layers" class="w-4 h-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="schoolStatusInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"><option value="">Select</option><option>High</option><option>Middle</option><option>Primary</option></select></div></div>
                 <div><label class="block text-xs font-semibold mb-1">Principal Name *</label><div class="relative"><i data-lucide="user-check" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2"></i><input id="schoolPrincipalInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border" /></div></div>
                 <div><label class="block text-xs font-semibold mb-1">Zone *</label><div class="relative"><i data-lucide="map-pin" class="w-4 h-4 text-rose-600 absolute left-3 top-1/2 -translate-y-1/2"></i><select id="schoolZoneInput" required class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border bg-white"></select></div></div>
@@ -242,7 +261,7 @@
                 <button onclick="printAllSchoolsReport()" class="px-3 py-1.5 rounded-xl text-xs bg-indigo-600 text-white font-semibold inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i>Print</button>
               </div>
             </div>
-            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-900 border-b"><tr><th class="px-4 py-3">Logo</th><th class="px-4 py-3">ID</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Principal</th><th class="px-4 py-3">Zone</th><th class="px-4 py-3">Contact</th><th class="px-4 py-3 text-right">Actions</th></tr></thead><tbody id="schoolsTableBody" class="divide-y"></tbody></table></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-900 border-b"><tr><th class="px-4 py-3">Logo</th><th class="px-4 py-3">ID</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Principal</th><th class="px-4 py-3">Zone</th><th class="px-4 py-3">Contact</th><th class="px-4 py-3">Approval</th><th class="px-4 py-3 text-right">Actions</th></tr></thead><tbody id="schoolsTableBody" class="divide-y"></tbody></table></div>
           </section>
         </div>
 
@@ -501,6 +520,148 @@
           </div>
           <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-100 border-b"><tr><th class="px-3 py-2.5">Date & Time (PKT)</th><th class="px-3 py-2.5">User Email</th><th class="px-3 py-2.5">Module</th><th class="px-3 py-2.5">Action</th><th class="px-3 py-2.5">Details</th></tr></thead><tbody id="auditLogsTableBody" class="divide-y"></tbody></table></div>
         </div>
+
+        <!-- 13. ADMIN NOTIFICATIONS CENTER -->
+        <div id="sec-notifications" class="app-section hidden space-y-6">
+          <section class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white flex justify-between items-center">
+              <div>
+                <h3 class="text-base font-bold flex items-center gap-2"><i data-lucide="bell-ring" class="w-5 h-5"></i>Send Notification to Schools</h3>
+                <p class="text-xs opacity-85">Broadcast alerts to all schools or specific selected schools</p>
+              </div>
+            </div>
+            <form id="adminNotifForm" onsubmit="handleSendAdminNotification(event)" class="p-6 space-y-4">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Target Recipients *</label>
+                  <select id="notifTargetType" onchange="onNotifTargetTypeChange()" class="psa-ring-focus w-full px-3 py-2 text-sm rounded-xl border bg-white font-semibold">
+                    <option value="ALL">All Registered Schools</option>
+                    <option value="SELECTED">Specific / Individual School(s)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Priority *</label>
+                  <select id="notifPriority" class="psa-ring-focus w-full px-3 py-2 text-sm rounded-xl border bg-white">
+                    <option value="Normal">Normal</option>
+                    <option value="Important">Important</option>
+                    <option value="Urgent">Urgent</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Title / Subject *</label>
+                  <input id="notifTitle" required placeholder="e.g. Tournament Schedule Update" class="psa-ring-focus w-full px-3 py-2 text-sm rounded-xl border" />
+                </div>
+              </div>
+
+              <div id="notifSchoolsPickerWrap" class="hidden p-4 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <span class="text-xs font-bold text-indigo-900">Select School(s)</span>
+                  <div class="flex items-center gap-2">
+                    <input id="notifSchoolSearch" oninput="renderNotifSchoolsChecklist()" placeholder="Search school..." class="px-2.5 py-1 text-xs rounded-lg border bg-white" />
+                    <button type="button" onclick="toggleAllNotifSchools(true)" class="text-xs text-indigo-700 font-semibold">Select All</button>
+                    <button type="button" onclick="toggleAllNotifSchools(false)" class="text-xs text-slate-500">Clear</button>
+                  </div>
+                </div>
+                <div id="notifSchoolsChecklist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto p-2 bg-white rounded-xl border"></div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold mb-1">Notification Message *</label>
+                <textarea id="notifMessage" rows="3" required placeholder="Write clear message for school principals/admins..." class="psa-ring-focus w-full px-3.5 py-2 text-sm rounded-xl border"></textarea>
+              </div>
+              <div class="flex justify-end">
+                <button type="submit" class="psa-btn-primary px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow">
+                  <i data-lucide="send" class="w-4 h-4"></i>Send Notification
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+              <h4 class="font-bold flex items-center gap-2"><i data-lucide="list" class="w-4 h-4 text-indigo-600"></i>Sent Notifications History</h4>
+              <button onclick="initNotificationsAdminModule()" class="px-3 py-1.5 rounded-xl text-xs bg-white border font-semibold inline-flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>Refresh</button>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-indigo-50 text-indigo-900 border-b"><tr><th class="px-4 py-3">Date (PKT)</th><th class="px-4 py-3">Target</th><th class="px-4 py-3">Priority</th><th class="px-4 py-3">Title & Message</th><th class="px-4 py-3 text-right">Del</th></tr></thead><tbody id="adminNotifHistoryBody" class="divide-y"></tbody></table></div>
+          </section>
+        </div>
+
+        <!-- 14. SCHOOL PORTAL: RENEWAL (Visible ONLY within Registration Dates) -->
+        <div id="sec-renewal" class="app-section hidden space-y-6">
+          <section class="bg-white rounded-2xl shadow-md border-2 border-amber-300 overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-amber-500 via-orange-500 to-emerald-600 text-white flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h3 class="text-base sm:text-lg font-bold flex items-center gap-2"><i data-lucide="refresh-cw" class="w-5 h-5"></i>School Session Renewal & Fee Receipt Submission</h3>
+                <p id="renewalRegWindowSub" class="text-xs opacity-90">Submit your fee receipt for the current active session</p>
+              </div>
+              <span id="renewalFormStatusPill" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-white text-slate-900 shadow"></span>
+            </div>
+
+            <form id="schoolRenewalForm" onsubmit="handleSaveSchoolRenewal(event)" class="p-6 space-y-5">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold mb-1">School Name & ID</label>
+                  <input id="renewalSchoolDisplay" readonly class="w-full px-3.5 py-2 text-sm font-bold rounded-xl border bg-slate-100 text-slate-700" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Current Session (Paying Fee For) *</label>
+                  <select id="renewalSessionSelect" required class="psa-ring-focus w-full px-3.5 py-2 text-sm font-bold rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Payment Reference / Note (Optional)</label>
+                  <input id="renewalRemarksInput" placeholder="e.g. Easypaisa / JazzCash / Bank Trx ID" class="psa-ring-focus w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300" />
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row items-center gap-4">
+                <div id="renewalReceiptPlaceholder" class="w-20 h-20 rounded-xl border-2 border-dashed border-amber-300 bg-white flex items-center justify-center text-amber-500 shrink-0">
+                  <i data-lucide="receipt" class="w-8 h-8"></i>
+                </div>
+                <img id="renewalReceiptPreview" onclick="openReceiptLightbox(this.src)" class="hidden w-20 h-20 rounded-xl object-cover border border-amber-300 bg-white shrink-0 cursor-pointer" alt="Receipt Preview" />
+                <div class="flex-1 space-y-1 text-center sm:text-left">
+                  <label class="block text-xs font-bold text-slate-800">Upload Fee Payment Receipt Image (Max 3 MB) *</label>
+                  <p class="text-[11px] text-slate-600">Upload a clear screenshot or photo of your Bank, Easypaisa, JazzCash, or UPaisa receipt.</p>
+                  <input id="renewalReceiptFileInput" type="file" accept="image/*" required onchange="previewRenewalReceipt(event)"
+                         class="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-200 file:text-amber-900 hover:file:bg-amber-300 cursor-pointer" />
+                </div>
+              </div>
+
+              <div id="renewalExistingNotice" class="hidden p-3.5 rounded-xl text-xs font-semibold"></div>
+
+              <div class="flex justify-end gap-2 pt-2 border-t">
+                <button type="submit" id="renewalSubmitBtn" class="psa-btn-primary px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow">
+                  <i data-lucide="upload" class="w-4 h-4"></i>Submit Renewal Receipt
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <!-- 15. SCHOOL PORTAL: RENEWAL HISTORY -->
+        <div id="sec-renewal_history" class="app-section hidden bg-white rounded-2xl shadow-sm border overflow-hidden">
+          <div class="px-6 py-4 bg-gradient-to-r from-emerald-700 to-teal-700 text-white flex justify-between items-center">
+            <div>
+              <h3 class="text-base font-bold flex items-center gap-2"><i data-lucide="history" class="w-5 h-5"></i>Renewal & Fee Receipt History</h3>
+              <p class="text-xs opacity-85">All submitted fee receipts with session and approval status</p>
+            </div>
+            <button onclick="initSchoolRenewalHistoryModule()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-emerald-800 inline-flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>Refresh</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-emerald-50 text-emerald-900 border-b">
+                <tr>
+                  <th class="px-4 py-3">#</th>
+                  <th class="px-4 py-3">Session</th>
+                  <th class="px-4 py-3">Submitted On (PKT)</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3">Remarks / Note</th>
+                  <th class="px-4 py-3 text-right">Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="renewalHistoryTableBody" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
       </main>
       <footer class="bg-white border-t px-6 py-3 text-xs text-slate-500 flex justify-between"><span>© <span id="appFooterYear"></span> Private School Association (PSA) Bara, Khyber</span><span>Asia/Karachi (PKT)</span></footer>
     </div>
@@ -511,6 +672,94 @@
   <div id="schoolPickerModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4"><div class="bg-white w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col max-h-[85vh]"><div class="px-6 py-4 border-b flex justify-between"><h3 class="font-bold">Select Registered School</h3><button onclick="closeSchoolPickerModal()"><i data-lucide="x" class="w-5 h-5"></i></button></div><div class="p-4 border-b"><input id="pickerSearchInput" oninput="renderSchoolPickerList()" placeholder="Search School Name or ID..." class="w-full px-4 py-2 text-sm rounded-xl border" /></div><div id="pickerResultsContainer" class="flex-1 overflow-y-auto divide-y p-2"></div></div></div>
   <div id="schoolDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4"><div class="bg-white w-full max-w-2xl rounded-2xl overflow-hidden max-h-[90vh] flex flex-col"><div class="px-6 py-4 border-b flex justify-between"><h3 class="font-bold">Details</h3><button onclick="document.getElementById('schoolDetailModal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5"></i></button></div><div id="schoolDetailBody" class="p-6 text-sm space-y-4 overflow-y-auto"></div></div></div>
   <div id="groupManagerModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4"><div class="bg-white w-full max-w-3xl rounded-2xl overflow-hidden max-h-[90vh] flex flex-col"><div class="px-6 py-4 border-b flex justify-between"><h3 class="font-bold">Tournament Group Management</h3><button onclick="document.getElementById('groupManagerModal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5"></i></button></div><div class="p-6 space-y-4 overflow-y-auto text-xs"><div class="flex gap-2"><input id="newGroupNameInput" placeholder="Group Name (e.g. Group A)" class="flex-1 px-3 py-2 rounded-xl border" /><button onclick="handleCreateGroup()" class="psa-btn-primary px-4 py-2 rounded-xl font-semibold">+ Create Group</button></div><div id="groupManagerBody" class="space-y-3"></div></div></div></div>
+
+  <!-- ADMIN MODAL: PENDING SCHOOL APPROVALS & RECEIPTS CENTER -->
+  <div id="adminApprovalsModal" class="fixed inset-0 z-[70] hidden bg-slate-900/65 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-5xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-pop-in">
+      <div class="px-6 py-4 bg-gradient-to-r from-amber-600 to-orange-600 text-white flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="clipboard-check" class="w-5 h-5"></i>School Approvals & Fee Receipts Review</h3>
+          <p class="text-xs opacity-90">Verify new school registrations and renewal payment receipts</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="bg-white/20 rounded-xl p-1 flex text-xs font-bold">
+            <button type="button" id="appTabPending" onclick="setAdminApprovalFilter('pending')" class="px-3 py-1 rounded-lg bg-white text-orange-800">Pending Only</button>
+            <button type="button" id="appTabAll" onclick="setAdminApprovalFilter('all')" class="px-3 py-1 rounded-lg text-white">All Records</button>
+          </div>
+          <button onclick="document.getElementById('adminApprovalsModal').classList.add('hidden')" class="p-1 text-white/80 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+      <div class="p-4 overflow-auto flex-1">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-100 border-b">
+            <tr>
+              <th class="px-3 py-2.5">School</th>
+              <th class="px-3 py-2.5">Type & Session</th>
+              <th class="px-3 py-2.5">Submitted (PKT)</th>
+              <th class="px-3 py-2.5">Receipt</th>
+              <th class="px-3 py-2.5 text-right">Status (Action)</th>
+            </tr>
+          </thead>
+          <tbody id="adminApprovalsTableBody" class="divide-y"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN MODAL: SMART APPROVAL CONFIRMATION (NO RECEIPT vs LARGE RECEIPT VERIFICATION) -->
+  <div id="approveConfirmModal" class="fixed inset-0 z-[85] hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-pop-in">
+      <div id="approveModalHeader" class="px-6 py-4 text-white flex justify-between items-center">
+        <h3 id="approveModalTitle" class="font-bold text-base flex items-center gap-2"></h3>
+        <button type="button" onclick="cancelApproveModal()"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-4">
+        <div id="approveSchoolSummary" class="p-3.5 rounded-2xl bg-slate-50 border text-xs flex flex-wrap justify-between gap-2"></div>
+
+        <!-- LARGE RECEIPT IMAGE CONTAINER (Shown ONLY if receipt exists) -->
+        <div id="approveReceiptPreviewWrap" class="hidden space-y-2">
+          <div class="bg-slate-100 border rounded-2xl p-2 flex justify-center max-h-[45vh] overflow-auto">
+            <img id="approveReceiptLargeImg" class="max-w-full rounded-xl shadow object-contain bg-white" alt="Fee Receipt" />
+          </div>
+        </div>
+
+        <div id="approvePromptBox" class="p-4 rounded-2xl border-2 text-xs sm:text-sm font-semibold leading-relaxed"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Optional Approval Note / Message for School</label>
+          <input id="approveRemarksInput" placeholder="Optional note (e.g. Payment verified via Easypaisa)" class="psa-ring-focus w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border" />
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t flex justify-end gap-2.5">
+        <button type="button" onclick="cancelApproveModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white border hover:bg-slate-100">Cancel (Keep Pending)</button>
+        <button type="button" id="approveConfirmBtn" onclick="confirmApproveAction()" class="psa-btn-primary px-5 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCHOOL MODAL: NOTIFICATIONS INBOX -->
+  <div id="schoolNotificationsModal" class="fixed inset-0 z-[75] hidden bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-pop-in">
+      <div class="px-6 py-4 bg-gradient-to-r from-emerald-700 to-teal-700 text-white flex justify-between items-center">
+        <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="bell" class="w-5 h-5"></i>School Notifications</h3>
+        <button onclick="document.getElementById('schoolNotificationsModal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="schoolNotificationsBody" class="p-5 overflow-y-auto space-y-3 flex-1 bg-slate-50"></div>
+    </div>
+  </div>
+
+  <!-- RECEIPT FULL IMAGE LIGHTBOX -->
+  <div id="receiptLightboxModal" class="fixed inset-0 z-[92] hidden bg-slate-900/85 flex items-center justify-center p-4">
+    <div class="bg-white max-w-3xl w-full rounded-2xl overflow-hidden shadow-2xl animate-pop-in">
+      <div class="px-5 py-3 bg-slate-900 text-white flex justify-between items-center">
+        <h3 class="text-sm font-bold flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4 text-amber-400"></i>Fee Payment Receipt</h3>
+        <button type="button" onclick="document.getElementById('receiptLightboxModal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-4 bg-slate-100 flex justify-center max-h-[78vh] overflow-auto">
+        <img id="receiptLightboxImg" class="max-w-full rounded-xl shadow border bg-white" alt="Receipt" />
+      </div>
+    </div>
+  </div>
 
   <div id="changePwdModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-pop-in">
@@ -559,18 +808,21 @@
       'crimson-sport': { primary:'#be123c', hover:'#9f1239', sidebarBg:'#271319', sidebarText:'#fff1f2', accent:'#f43f5e' }
     };
     const MENU_CATALOG = [
-      { key:'dashboard',     label:'Dashboard',              icon:'layout-dashboard', module:'dashboard',     action:'access' },
-      { key:'schools',       label:'School Registration',    icon:'school',           module:'schools',       action:'access', adminOnly:true },
-      { key:'users',         label:'User Management',        icon:'users',            module:'users',         action:'access' },
-      { key:'students',      label:'Student Entry',          icon:'user-plus',        module:'students',      action:'add' },
-      { key:'student_list',  label:'Student List',           icon:'list',             module:'students',      action:'view' },
-      { key:'annual_report', label:'Annual Student Reports', icon:'file-text',        module:'students',      action:'print' },
-      { key:'tournaments',   label:'Tournament Management',  icon:'trophy',           module:'tournaments',   action:'access' },
-      { key:'schedules',     label:'Match Schedule',         icon:'calendar',         module:'schedules',     action:'access' },
-      { key:'match_records', label:'Match Records',          icon:'award',            module:'match_records', action:'access' },
-      { key:'reports',       label:'Reports',                icon:'bar-chart-3',      module:'reports',       action:'access' },
-      { key:'settings',      label:'Settings',               icon:'settings',         module:'settings',      action:'access' },
-      { key:'audit_logs',    label:'User Activity Logs',     icon:'history',          module:'audit_logs',    action:'view' }
+      { key:'dashboard',       label:'Dashboard',              icon:'layout-dashboard', module:'dashboard',     action:'access' },
+      { key:'schools',         label:'School Registration',    icon:'school',           module:'schools',       action:'access', adminOnly:true },
+      { key:'users',           label:'User Management',        icon:'users',            module:'users',         action:'access' },
+      { key:'students',        label:'Student Entry',          icon:'user-plus',        module:'students',      action:'add' },
+      { key:'student_list',    label:'Student List',           icon:'list',             module:'students',      action:'view' },
+      { key:'annual_report',   label:'Annual Student Reports', icon:'file-text',        module:'students',      action:'print' },
+      { key:'renewal',         label:'Renewal',                icon:'refresh-cw',       schoolOnly:true,         requiresRegOpen:true, highlight:true },
+      { key:'renewal_history', label:'Renewal History',        icon:'receipt',          schoolOnly:true },
+      { key:'tournaments',     label:'Tournament Management',  icon:'trophy',           module:'tournaments',   action:'access' },
+      { key:'schedules',       label:'Match Schedule',         icon:'calendar',         module:'schedules',     action:'access' },
+      { key:'match_records',   label:'Match Records',          icon:'award',            module:'match_records', action:'access' },
+      { key:'reports',         label:'Reports',                icon:'bar-chart-3',      module:'reports',       action:'access' },
+      { key:'notifications',   label:'Notifications',          icon:'bell-ring',        adminOnly:true },
+      { key:'settings',        label:'Settings',               icon:'settings',         module:'settings',      action:'access' },
+      { key:'audit_logs',      label:'User Activity Logs',     icon:'history',          module:'audit_logs',    action:'view' }
     ];
     const SPORT_FORMATS = {
       'Cricket':['Group Stage followed by Knockout','Single-Elimination Knockout','Round Robin (League System)','Third-Place Playoff','Custom Competition Format'],
@@ -587,6 +839,7 @@
 
     let currentSessionContext=null, activeSectionKey='dashboard', registrationStatus={is_open:true,closed_message:'Enrollment Process Is Over.'};
     let allZones=[], allSchools=[], allRoles=[], allPermissions=[], allUsers=[], allGames=[], allPositions=[], allSessions=[], allStudents=[], allVenues=[], allTournaments=[], allFixtures=[], allAuditLogs=[];
+    let allReceipts=[], schoolLatestReceiptMap={}, adminApprovalFilter='pending', pendingApproveContext=null, renewalReceiptFile=null;
     let activeTournTeams=[], activeTournGroups=[], activeTournFixtures=[], listFilterSchoolId=null;
     let cropperInstance=null, cropMode='school', croppedSchoolBlob=null, croppedStudentBlob=null, schoolPickerTarget='user';
     let lastReportData={title:'',cols:[],rows:[]}, confirmResolver=null;
@@ -642,6 +895,13 @@
     function switchAuthSubView(v){ ['login','forgot','recovery'].forEach(x=>document.getElementById(x+'Form').classList.toggle('hidden',x!==v)); }
     function getClientDeviceInfo(){ const ua=navigator.userAgent||''; return {browser:ua.includes('Edg/')?'Edge':ua.includes('Chrome/')?'Chrome':ua.includes('Firefox/')?'Firefox':'Browser', device:/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':'Desktop'}; }
     async function logUi(mod,act,det){ try{await dataClient.rpc('fn_log_ui_activity',{p_module:mod,p_action:act,p_details:det});}catch(_){} }
+
+    function openReceiptLightbox(url){
+      if(!url) return;
+      document.getElementById('receiptLightboxImg').src = url;
+      document.getElementById('receiptLightboxModal').classList.remove('hidden');
+      lucide?.createIcons();
+    }
 
     function formatWhatsAppPhone(phone){ let d=String(phone||'').replace(/\D/g,''); if(!d)return ''; if(d.startsWith('00'))d=d.slice(2); if(d.startsWith('0'))d='92'+d.slice(1); else if(!d.startsWith('92')&&d.length===10)d='92'+d; return d; }
     function sendMatchWhatsApp(phone,schoolName,oppName,gameName,matchNo,dateStr,timeStr,venueName,tournName){
@@ -707,10 +967,35 @@
     // NAVIGATION
     function userHasPermission(m,a){ return currentSessionContext?.is_main_admin||(currentSessionContext?.permissions||[]).some(p=>p.module_key===m&&p.action_key===a); }
     function renderNavigationMenu(){
-      const items=MENU_CATALOG.filter(i=>(!i.adminOnly||currentSessionContext.is_main_admin||userHasPermission('schools','access_all_schools'))&&userHasPermission(i.module,i.action));
-      document.getElementById('dynamicNavMenu').innerHTML=items.map(i=>`<button onclick="navigateSection('${i.key}')" title="${i.label}" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition ${i.key===activeSectionKey?'bg-white/20 font-semibold shadow-sm':'hover:bg-white/10 opacity-90'}"><i data-lucide="${i.icon}" class="w-4 h-4 shrink-0"></i><span class="nav-label truncate">${i.label}</span></button>`).join('');
+      const isAdmin = !!currentSessionContext?.is_main_admin;
+      const isSchool = !isAdmin && !!currentSessionContext?.school;
+      const items = MENU_CATALOG.filter(i => {
+        if (i.schoolOnly) {
+          if (!isSchool) return false;
+          if (i.requiresRegOpen && !registrationStatus?.is_open) return false;
+          return true;
+        }
+        if (i.adminOnly) {
+          return isAdmin || (i.module && userHasPermission(i.module, i.action));
+        }
+        return userHasPermission(i.module, i.action);
+      });
+
+      document.getElementById('dynamicNavMenu').innerHTML = items.map(i => {
+        const isActive = i.key === activeSectionKey;
+        let cls = isActive ? 'bg-white/20 font-semibold shadow-sm' : 'hover:bg-white/10 opacity-90';
+        let badge = '';
+        if (i.highlight) {
+          cls = isActive
+            ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold shadow-lg ring-2 ring-amber-200'
+            : 'bg-gradient-to-r from-amber-400/90 to-orange-400/90 text-slate-950 font-bold shadow-md hover:from-amber-300 hover:to-orange-300';
+          badge = `<span class="nav-badge ml-auto px-1.5 py-0.5 rounded-full text-[9px] font-black bg-rose-600 text-white animate-pulse">OPEN</span>`;
+        }
+        return `<button onclick="navigateSection('${i.key}')" title="${i.label}" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition ${cls}"><i data-lucide="${i.icon}" class="w-4 h-4 shrink-0"></i><span class="nav-label truncate">${i.label}</span>${badge}</button>`;
+      }).join('');
       lucide?.createIcons();
     }
+
     async function navigateSection(key){
       activeSectionKey=key;
       document.querySelectorAll('.app-section').forEach(el=>el.classList.add('hidden'));
@@ -724,10 +1009,13 @@
         if(key==='students') await initStudentEntryModule();
         if(key==='student_list') await initStudentListModule();
         if(key==='annual_report') await initAnnualReportModule();
+        if(key==='renewal') await initSchoolRenewalModule();
+        if(key==='renewal_history') await initSchoolRenewalHistoryModule();
         if(key==='tournaments') await initTournamentsModule();
         if(key==='schedules') await initSchedulesModule();
         if(key==='match_records') await initMatchRecordsModule();
         if(key==='reports') await initReportsModule();
+        if(key==='notifications') await initNotificationsAdminModule();
         if(key==='settings') await initSettingsModule();
         if(key==='audit_logs') await loadAuditLogsModule();
       } finally { hideLoader(); lucide?.createIcons(); }
@@ -790,7 +1078,7 @@
       else if(schoolPickerTarget==='student_list'){listFilterSchoolId=s.id;filterStudentsList();}
     }
 
-    // PRINT PREVIEW (PORTRAIT / LANDSCAPE + BLACK BORDERS)
+    // PRINT PREVIEW
     function setPrintOrientation(o){
       document.getElementById('dynamicPrintStyle').innerHTML=`@media print { @page { size: A4 ${o}; margin: 10mm; } }`;
       document.getElementById('orientPortraitBtn').className=`px-3 py-1 rounded-lg font-semibold ${o==='portrait'?'bg-emerald-600 text-white':'text-slate-300'}`;
@@ -807,32 +1095,568 @@
     }
     function executeModalPrint(){ window.print(); }
 
+    // =========================================================================
+    // ADMIN: PENDING APPROVALS & RECEIPTS REVIEW + SMART CONFIRMATION POPUPS
+    // =========================================================================
+    async function refreshAdminPendingApprovalsBadge(){
+      if(!currentSessionContext?.is_main_admin) return;
+      try{
+        const[{data:sch},{data:recs}]=await Promise.all([
+          dataClient.from('schools').select('id,approval_status').is('deleted_at',null),
+          dataClient.from('school_receipts').select('id,school_id,status')
+        ]);
+        const pendingRecs = (recs||[]).filter(r=>r.status==='Pending');
+        const schWithPendingRec = new Set(pendingRecs.map(r=>r.school_id));
+        const pendingSchNoRec = (sch||[]).filter(s=>s.approval_status==='Pending' && !schWithPendingRec.has(s.id));
+        const total = pendingRecs.length + pendingSchNoRec.length;
+
+        const btn = document.getElementById('adminPendingHeaderBtn');
+        const badge = document.getElementById('adminPendingCountBadge');
+        btn.classList.remove('hidden');
+        if(total>0){ badge.textContent=total; badge.classList.remove('hidden'); }
+        else { badge.classList.add('hidden'); }
+      }catch(_){}
+    }
+
+    async function openAdminApprovalsModal(){
+      document.getElementById('adminApprovalsModal').classList.remove('hidden');
+      await loadAdminApprovalsData();
+    }
+
+    function setAdminApprovalFilter(mode){
+      adminApprovalFilter = mode;
+      document.getElementById('appTabPending').className = mode==='pending' ? 'px-3 py-1 rounded-lg bg-white text-orange-800' : 'px-3 py-1 rounded-lg text-white';
+      document.getElementById('appTabAll').className = mode==='all' ? 'px-3 py-1 rounded-lg bg-white text-orange-800' : 'px-3 py-1 rounded-lg text-white';
+      renderAdminApprovalsTable();
+    }
+
+    async function loadAdminApprovalsData(){
+      showLoader('Loading approvals & receipts...');
+      try{
+        const[{data:sch},{data:recs}]=await Promise.all([
+          dataClient.from('schools').select('*,zones(zone_name)').is('deleted_at',null).order('created_at',{ascending:false}),
+          dataClient.from('school_receipts').select('*,academic_sessions(session_name)').order('uploaded_at',{ascending:false})
+        ]);
+        allSchools = sch||[];
+        allReceipts = recs||[];
+        schoolLatestReceiptMap = {};
+        allReceipts.forEach(r => { if(!schoolLatestReceiptMap[r.school_id]) schoolLatestReceiptMap[r.school_id] = r; });
+        renderAdminApprovalsTable();
+        filterSchoolsTable();
+        await refreshAdminPendingApprovalsBadge();
+      } finally { hideLoader(); }
+    }
+
+    function renderAdminApprovalsTable(){
+      const items = [];
+      const schoolsById = {};
+      allSchools.forEach(s => schoolsById[s.id] = s);
+      const schoolsWithReceipt = new Set();
+
+      // Add all receipt submissions (covers new schools with receipt + old schools with renewal receipt)
+      allReceipts.forEach(r => {
+        const s = schoolsById[r.school_id];
+        if(!s) return;
+        schoolsWithReceipt.add(s.id);
+        const isPending = r.status === 'Pending' || s.approval_status === 'Pending';
+        const effectiveStatus = (r.status === 'Approved' && s.approval_status === 'Approved') ? 'Approved' : 'Pending';
+        items.push({
+          school: s,
+          receipt: r,
+          status: effectiveStatus,
+          typeLabel: r.session_id ? `Renewal Receipt (${r.academic_sessions?.session_name || 'Session'})` : 'Registration + Receipt',
+          dateVal: r.uploaded_at,
+          isPending
+        });
+      });
+
+      // Add schools without any receipt yet
+      allSchools.forEach(s => {
+        if(schoolsWithReceipt.has(s.id)) return;
+        const status = s.approval_status || 'Pending';
+        items.push({
+          school: s,
+          receipt: null,
+          status,
+          typeLabel: 'School Registration (No Receipt)',
+          dateVal: s.created_at,
+          isPending: status === 'Pending'
+        });
+      });
+
+      const filtered = adminApprovalFilter === 'pending' ? items.filter(x => x.status === 'Pending') : items;
+      const tbody = document.getElementById('adminApprovalsTableBody');
+      if(filtered.length === 0){
+        tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-500">No ${adminApprovalFilter==='pending'?'pending approvals':'records'} found.</td></tr>`;
+        lucide?.createIcons();
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const s = item.school, r = item.receipt;
+        return `<tr class="hover:bg-amber-50/40">
+          <td class="px-3 py-2.5">
+            <div class="font-bold text-slate-900">${escapeHtml(s.school_name)}</div>
+            <div class="text-[11px] text-slate-500">ID: <b>${s.school_code}</b> • ${escapeHtml(s.principal_name)} • ${escapeHtml(s.whatsapp_number || s.contact_number)}</div>
+          </td>
+          <td class="px-3 py-2.5">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${r ? 'bg-indigo-50 text-indigo-700' : 'bg-rose-50 text-rose-700'}">${escapeHtml(item.typeLabel)}</span>
+            ${r?.remarks ? `<div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(r.remarks)}</div>` : ''}
+          </td>
+          <td class="px-3 py-2.5 whitespace-nowrap">${formatPKDateTime(item.dateVal)}</td>
+          <td class="px-3 py-2.5">
+            ${r?.receipt_url
+              ? `<button type="button" onclick="openReceiptLightbox('${r.receipt_url}')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 font-semibold inline-flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i>View Receipt</button>`
+              : `<span class="text-[11px] font-semibold text-rose-600">No Receipt</span>`}
+          </td>
+          <td class="px-3 py-2.5 text-right">
+            <select onchange="handleApprovalDropdownChange('${s.id}','${r?.id || ''}',this)"
+                    class="px-2.5 py-1.5 rounded-xl border text-xs font-bold ${item.status==='Approved' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'}">
+              <option value="Pending" ${item.status==='Pending'?'selected':''}>Pending</option>
+              <option value="Approved" ${item.status==='Approved'?'selected':''}>Approved</option>
+            </select>
+          </td>
+        </tr>`;
+      }).join('');
+      lucide?.createIcons();
+    }
+
+    async function handleApprovalDropdownChange(schoolId, receiptId, selectEl){
+      const newStatus = selectEl.value;
+      const prevStatus = newStatus === 'Approved' ? 'Pending' : 'Approved';
+      const school = allSchools.find(x => x.id === schoolId);
+      if(!school) return;
+
+      const receipt = receiptId
+        ? allReceipts.find(x => x.id === receiptId)
+        : (schoolLatestReceiptMap[schoolId] || null);
+
+      if(newStatus === 'Pending'){
+        if(!(await showConfirmPopup('Revert to Pending?', `Set ${school.school_name} back to Pending status?`))){
+          selectEl.value = prevStatus;
+          return;
+        }
+        showLoader('Updating status...');
+        try{
+          await dataClient.from('schools').update({ approval_status:'Pending', updated_by: currentSessionContext.profile.id }).eq('id', schoolId);
+          if(receipt) await dataClient.from('school_receipts').update({ status:'Pending', updated_at: new Date().toISOString() }).eq('id', receipt.id);
+          hideLoader();
+          showCenterPopup('success','Updated','Status set to Pending.');
+          await loadAdminApprovalsData();
+        }catch(err){ hideLoader(); selectEl.value=prevStatus; showCenterPopup('error','Error',sanitizeError(err)); }
+        return;
+      }
+
+      // CHANGING TO APPROVED -> SHOW REQUIRED POPUP (NO RECEIPT vs LARGE RECEIPT VERIFICATION)
+      pendingApproveContext = { school, receipt, selectEl, prevStatus };
+      openApproveConfirmModal(school, receipt);
+    }
+
+    function openApproveConfirmModal(school, receipt){
+      const hasReceipt = !!(receipt && receipt.receipt_url);
+      const hdr = document.getElementById('approveModalHeader');
+      const title = document.getElementById('approveModalTitle');
+      const sum = document.getElementById('approveSchoolSummary');
+      const recWrap = document.getElementById('approveReceiptPreviewWrap');
+      const promptBox = document.getElementById('approvePromptBox');
+      const btn = document.getElementById('approveConfirmBtn');
+
+      document.getElementById('approveRemarksInput').value = '';
+      sum.innerHTML = `<div><b>School:</b> ${escapeHtml(school.school_name)} (ID: ${school.school_code})</div><div><b>Principal:</b> ${escapeHtml(school.principal_name)} • <b>WhatsApp:</b> ${escapeHtml(school.whatsapp_number || school.contact_number)}</div>`;
+
+      if(hasReceipt){
+        hdr.className = 'px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex justify-between items-center';
+        title.innerHTML = '<i data-lucide="receipt" class="w-5 h-5"></i> Verify Payment Receipt & Approve';
+        recWrap.classList.remove('hidden');
+        document.getElementById('approveReceiptLargeImg').src = receipt.receipt_url;
+        promptBox.className = 'p-4 rounded-2xl border-2 border-amber-300 bg-amber-50 text-amber-950 text-xs sm:text-sm font-semibold leading-relaxed';
+        promptBox.textContent = 'Please verify and match this payment receipt with your Bank, Easypaisa, JazzCash, UPaisa, or other account. Do you want to approve this school with this receipt?';
+        btn.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i>Yes, Approve with Receipt';
+      } else {
+        hdr.className = 'px-6 py-4 bg-gradient-to-r from-rose-600 to-orange-600 text-white flex justify-between items-center';
+        title.innerHTML = '<i data-lucide="alert-triangle" class="w-5 h-5"></i> No Payment Receipt Found';
+        recWrap.classList.add('hidden');
+        promptBox.className = 'p-4 rounded-2xl border-2 border-rose-300 bg-rose-50 text-rose-900 text-xs sm:text-sm font-semibold leading-relaxed';
+        promptBox.textContent = 'This school has not submitted a payment receipt yet. Do you want to approve this school without a payment receipt?';
+        btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i>Yes, Approve Without Receipt';
+      }
+
+      document.getElementById('approveConfirmModal').classList.remove('hidden');
+      lucide?.createIcons();
+    }
+
+    function cancelApproveModal(){
+      if(pendingApproveContext?.selectEl){
+        pendingApproveContext.selectEl.value = pendingApproveContext.prevStatus || 'Pending';
+      }
+      pendingApproveContext = null;
+      document.getElementById('approveConfirmModal').classList.add('hidden');
+    }
+
+    async function confirmApproveAction(){
+      if(!pendingApproveContext) return;
+      const { school, receipt } = pendingApproveContext;
+      const remarks = document.getElementById('approveRemarksInput').value.trim();
+      document.getElementById('approveConfirmModal').classList.add('hidden');
+      showLoader('Approving...');
+
+      try{
+        const schUpd = { approval_status:'Approved', updated_by: currentSessionContext.profile.id };
+        if(remarks) schUpd.approval_message = remarks;
+        const { error: sErr } = await dataClient.from('schools').update(schUpd).eq('id', school.id);
+        if(sErr) throw sErr;
+
+        if(receipt){
+          const rUpd = { status:'Approved', updated_at: new Date().toISOString() };
+          if(remarks) rUpd.remarks = remarks;
+          const { error: rErr } = await dataClient.from('school_receipts').update(rUpd).eq('id', receipt.id);
+          if(rErr) throw rErr;
+        }
+
+        await logUi('Schools','UPDATE',`Approved ${school.school_name} (${school.school_code})${receipt ? ' with receipt' : ' without receipt'}`);
+        pendingApproveContext = null;
+        hideLoader();
+        showCenterPopup('success','Approved!',`${school.school_name} has been approved.`);
+        await loadAdminApprovalsData();
+      }catch(err){
+        hideLoader();
+        if(pendingApproveContext?.selectEl) pendingApproveContext.selectEl.value = 'Pending';
+        pendingApproveContext = null;
+        showCenterPopup('error','Approval Failed',sanitizeError(err));
+      }
+    }
+
     // SCHOOLS
     async function initSchoolsModule(){ await loadZonesAndSchools(); if(!document.getElementById('schoolEditId').value){const{data}=await dataClient.rpc('fn_preview_next_school_code');document.getElementById('schoolCodeInput').value=data||'1001';} }
-    async function loadZonesAndSchools(){ const[{data:z},{data:s}]=await Promise.all([dataClient.from('zones').select('*').eq('is_active',true).order('zone_name'), dataClient.from('schools').select('*,zones(zone_name)').is('deleted_at',null).order('school_code')]); allZones=z||[]; allSchools=s||[]; document.getElementById('schoolZoneInput').innerHTML='<option value="">Select Zone</option>'+allZones.map(x=>`<option value="${x.id}">${escapeHtml(x.zone_name)}</option>`).join(''); filterSchoolsTable(); }
+    async function loadZonesAndSchools(){
+      const[{data:z},{data:s},{data:recs}]=await Promise.all([
+        dataClient.from('zones').select('*').eq('is_active',true).order('zone_name'),
+        dataClient.from('schools').select('*,zones(zone_name)').is('deleted_at',null).order('school_code'),
+        dataClient.from('school_receipts').select('*,academic_sessions(session_name)').order('uploaded_at',{ascending:false})
+      ]);
+      allZones=z||[]; allSchools=s||[]; allReceipts=recs||[];
+      schoolLatestReceiptMap = {};
+      allReceipts.forEach(r => { if(!schoolLatestReceiptMap[r.school_id]) schoolLatestReceiptMap[r.school_id] = r; });
+      document.getElementById('schoolZoneInput').innerHTML='<option value="">Select Zone</option>'+allZones.map(x=>`<option value="${x.id}">${escapeHtml(x.zone_name)}</option>`).join('');
+      filterSchoolsTable();
+      await refreshAdminPendingApprovalsBadge();
+    }
     function resetSchoolForm(){ document.getElementById('schoolForm').reset(); document.getElementById('schoolEditId').value=''; croppedSchoolBlob=null; setPreviewPlaceholder('school',null); document.getElementById('schoolFormHeading').innerHTML='<i data-lucide="school" class="w-5 h-5"></i>Register New School'; initSchoolsModule(); }
     async function handleSaveSchool(e){
       e.preventDefault(); showLoader('Saving school...'); const eid=document.getElementById('schoolEditId').value;
       try{
         let logoUrl=document.getElementById('schoolExistingLogoUrl').value||null, logoPath=document.getElementById('schoolExistingLogoPath').value||null;
         if(croppedSchoolBlob){const fp=`schools/${document.getElementById('schoolCodeInput').value||'s'}_${Date.now()}.jpg`;const{error:ue}=await dataClient.storage.from(APP_CONFIG.storageBucket).upload(fp,croppedSchoolBlob,{contentType:'image/jpeg',upsert:true});if(ue)throw ue;logoUrl=dataClient.storage.from(APP_CONFIG.storageBucket).getPublicUrl(fp).data.publicUrl;logoPath=fp;}
-        const p={school_name:document.getElementById('schoolNameInput').value.trim(),school_status:document.getElementById('schoolStatusInput').value,principal_name:document.getElementById('schoolPrincipalInput').value.trim(),zone_id:document.getElementById('schoolZoneInput').value,contact_number:document.getElementById('schoolContactInput').value.trim(),whatsapp_number:document.getElementById('schoolWhatsappInput').value.trim()||null,email:document.getElementById('schoolEmailInput').value.trim().toLowerCase(),address:document.getElementById('schoolAddressInput').value.trim(),logo_url:logoUrl,logo_path:logoPath,updated_by:currentSessionContext.profile.id};
+        const p={school_name:document.getElementById('schoolNameInput').value.trim().toUpperCase(),school_status:document.getElementById('schoolStatusInput').value,principal_name:document.getElementById('schoolPrincipalInput').value.trim(),zone_id:document.getElementById('schoolZoneInput').value,contact_number:document.getElementById('schoolContactInput').value.trim(),whatsapp_number:document.getElementById('schoolWhatsappInput').value.trim()||null,email:document.getElementById('schoolEmailInput').value.trim().toLowerCase(),address:document.getElementById('schoolAddressInput').value.trim(),logo_url:logoUrl,logo_path:logoPath,updated_by:currentSessionContext.profile.id};
         if(eid){const{error}=await dataClient.from('schools').update(p).eq('id',eid);if(error)throw error;hideLoader();showCenterPopup('success','Updated','School updated.');}
-        else{p.created_by=currentSessionContext.profile.id;const{data,error}=await dataClient.from('schools').insert(p).select().single();if(error)throw error;hideLoader();showCenterPopup('success','Registered','Assigned School ID: '+data.school_code);}
+        else{p.created_by=currentSessionContext.profile.id;p.approval_status='Pending';const{data,error}=await dataClient.from('schools').insert(p).select().single();if(error)throw error;hideLoader();showCenterPopup('success','Registered','Assigned School ID: '+data.school_code);}
         resetSchoolForm(); await loadZonesAndSchools();
       }catch(err){hideLoader();showCenterPopup('error','Error',sanitizeError(err));}
     }
-    function editSchoolRecord(id){ const s=allSchools.find(x=>x.id===id); if(!s)return; document.getElementById('schoolEditId').value=s.id; document.getElementById('schoolCodeInput').value=s.school_code; document.getElementById('schoolNameInput').value=s.school_name; document.getElementById('schoolStatusInput').value=s.school_status; document.getElementById('schoolPrincipalInput').value=s.principal_name; document.getElementById('schoolZoneInput').value=s.zone_id||''; document.getElementById('schoolContactInput').value=s.contact_number; document.getElementById('schoolWhatsappInput').value=s.whatsapp_number||''; document.getElementById('schoolEmailInput').value=s.email; document.getElementById('schoolAddressInput').value=s.address; document.getElementById('schoolExistingLogoUrl').value=s.logo_url||''; setPreviewPlaceholder('school',s.logo_url); window.scrollTo({top:0,behavior:'smooth'}); }
+    function editSchoolRecord(id){ const s=allSchools.find(x=>x.id===id); if(!s)return; document.getElementById('schoolEditId').value=s.id; document.getElementById('schoolCodeInput').value=s.school_code; document.getElementById('schoolNameInput').value=(s.school_name||'').toUpperCase(); document.getElementById('schoolStatusInput').value=s.school_status; document.getElementById('schoolPrincipalInput').value=s.principal_name; document.getElementById('schoolZoneInput').value=s.zone_id||''; document.getElementById('schoolContactInput').value=s.contact_number; document.getElementById('schoolWhatsappInput').value=s.whatsapp_number||''; document.getElementById('schoolEmailInput').value=s.email; document.getElementById('schoolAddressInput').value=s.address; document.getElementById('schoolExistingLogoUrl').value=s.logo_url||''; setPreviewPlaceholder('school',s.logo_url); window.scrollTo({top:0,behavior:'smooth'}); }
     async function deleteSchoolRecord(id){ const s=allSchools.find(x=>x.id===id); if(!s||!(await showConfirmPopup('Delete School?',`Delete ${s.school_name}?`)))return; showLoader('Deleting...'); try{const{error}=await dataClient.from('schools').delete().eq('id',id);if(error)throw error;hideLoader();showCenterPopup('success','Deleted','School removed.');await loadZonesAndSchools();}catch(err){hideLoader();showCenterPopup('error','Cannot Delete',sanitizeError(err,'Linked records exist.'));} }
     function filterSchoolsTable(){
       const q=(document.getElementById('schoolSearchInput').value||'').toLowerCase().trim(), list=allSchools.filter(s=>s.school_name.toLowerCase().includes(q)||s.school_code.includes(q)||s.principal_name.toLowerCase().includes(q));
       document.getElementById('schoolsCountLabel').textContent=list.length;
-      document.getElementById('schoolsTableBody').innerHTML=list.map(s=>`<tr class="hover:bg-emerald-50/40"><td class="px-4 py-2">${s.logo_url?`<img src="${s.logo_url}" class="w-9 h-9 rounded-lg object-cover border"/>`:`<div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="school" class="w-4 h-4"></i></div>`}</td><td class="px-4 py-2 font-mono font-bold">${s.school_code}</td><td class="px-4 py-2 font-semibold">${escapeHtml(s.school_name)}</td><td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] bg-blue-50 text-blue-700 font-semibold">${s.school_status}</span></td><td class="px-4 py-2">${escapeHtml(s.principal_name)}</td><td class="px-4 py-2">${escapeHtml(s.zones?.zone_name||'—')}</td><td class="px-4 py-2">${escapeHtml(s.contact_number)}</td><td class="px-4 py-2 text-right whitespace-nowrap space-x-1"><button onclick="printSingleSchoolReport('${s.id}')" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button><button onclick="editSchoolRecord('${s.id}')" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button onclick="deleteSchoolRecord('${s.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td></tr>`).join('');
+      document.getElementById('schoolsTableBody').innerHTML=list.map(s=>{
+        const rec = schoolLatestReceiptMap[s.id];
+        const effStatus = (s.approval_status === 'Approved' && (!rec || rec.status === 'Approved')) ? 'Approved' : 'Pending';
+        return `<tr class="hover:bg-emerald-50/40">
+          <td class="px-4 py-2">${s.logo_url?`<img src="${s.logo_url}" class="w-9 h-9 rounded-lg object-cover border"/>`:`<div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i data-lucide="school" class="w-4 h-4"></i></div>`}</td>
+          <td class="px-4 py-2 font-mono font-bold">${s.school_code}</td>
+          <td class="px-4 py-2 font-semibold">${escapeHtml(s.school_name)}</td>
+          <td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] bg-blue-50 text-blue-700 font-semibold">${s.school_status}</span></td>
+          <td class="px-4 py-2">${escapeHtml(s.principal_name)}</td>
+          <td class="px-4 py-2">${escapeHtml(s.zones?.zone_name||'—')}</td>
+          <td class="px-4 py-2">${escapeHtml(s.contact_number)}</td>
+          <td class="px-4 py-2 whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              <select onchange="handleApprovalDropdownChange('${s.id}','${rec?.id||''}',this)" class="px-2 py-1 rounded-lg border text-[11px] font-bold ${effStatus==='Approved'?'bg-emerald-50 text-emerald-800 border-emerald-300':'bg-amber-50 text-amber-800 border-amber-300'}">
+                <option value="Pending" ${effStatus==='Pending'?'selected':''}>Pending</option>
+                <option value="Approved" ${effStatus==='Approved'?'selected':''}>Approved</option>
+              </select>
+              ${rec?.receipt_url?`<button type="button" onclick="openReceiptLightbox('${rec.receipt_url}')" title="View Receipt" class="p-1 rounded-lg bg-amber-100 text-amber-800"><i data-lucide="receipt" class="w-3.5 h-3.5"></i></button>`:''}
+            </div>
+          </td>
+          <td class="px-4 py-2 text-right whitespace-nowrap space-x-1"><button onclick="printSingleSchoolReport('${s.id}')" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700"><i data-lucide="printer" class="w-3.5 h-3.5"></i></button><button onclick="editSchoolRecord('${s.id}')" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button onclick="deleteSchoolRecord('${s.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
+        </tr>`;
+      }).join('');
       lucide?.createIcons();
     }
-    function exportSchoolsExcel(){ logUi('Schools','EXPORT','Exported Schools'); const ws=XLSX.utils.json_to_sheet(allSchools.map(s=>({'School ID':s.school_code,'Name':s.school_name,'Status':s.school_status,'Principal':s.principal_name,'Zone':s.zones?.zone_name||'','Contact':s.contact_number,'WhatsApp':s.whatsapp_number||'','Email':s.email}))); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Schools'); XLSX.writeFile(wb,'PSA_Schools.xlsx'); showCenterPopup('success','Exported','Schools Excel downloaded.'); }
+    function exportSchoolsExcel(){ logUi('Schools','EXPORT','Exported Schools'); const ws=XLSX.utils.json_to_sheet(allSchools.map(s=>({'School ID':s.school_code,'Name':s.school_name,'Status':s.school_status,'Principal':s.principal_name,'Zone':s.zones?.zone_name||'','Contact':s.contact_number,'WhatsApp':s.whatsapp_number||'','Email':s.email,'Approval':s.approval_status||'Pending'}))); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Schools'); XLSX.writeFile(wb,'PSA_Schools.xlsx'); showCenterPopup('success','Exported','Schools Excel downloaded.'); }
     function printSingleSchoolReport(id){ const s=allSchools.find(x=>x.id===id); if(!s)return; openPrintPreview('School Registration Report',s,`<table style="width:100%;font-size:12px;"><tr><td style="padding:7px;font-weight:bold;width:30%;">School ID</td><td style="padding:7px;">${s.school_code}</td></tr><tr><td style="padding:7px;font-weight:bold;">Name</td><td style="padding:7px;">${escapeHtml(s.school_name)}</td></tr><tr><td style="padding:7px;font-weight:bold;">Status</td><td style="padding:7px;">${s.school_status}</td></tr><tr><td style="padding:7px;font-weight:bold;">Principal</td><td style="padding:7px;">${escapeHtml(s.principal_name)}</td></tr><tr><td style="padding:7px;font-weight:bold;">Zone</td><td style="padding:7px;">${escapeHtml(s.zones?.zone_name||'—')}</td></tr><tr><td style="padding:7px;font-weight:bold;">Contact / WhatsApp</td><td style="padding:7px;">${escapeHtml(s.contact_number)} / ${escapeHtml(s.whatsapp_number||'—')}</td></tr><tr><td style="padding:7px;font-weight:bold;">Email</td><td style="padding:7px;">${escapeHtml(s.email)}</td></tr><tr><td style="padding:7px;font-weight:bold;">Address</td><td style="padding:7px;">${escapeHtml(s.address)}</td></tr></table>`); }
     function printAllSchoolsReport(){ openPrintPreview('Registered Schools Directory',null,`<table style="width:100%;font-size:11px;"><thead><tr style="background:#f3f4f6;"><th style="padding:5px;">ID</th><th style="padding:5px;">Name</th><th style="padding:5px;">Status</th><th style="padding:5px;">Principal</th><th style="padding:5px;">Zone</th><th style="padding:5px;">Contact</th><th style="padding:5px;">Email</th></tr></thead><tbody>${allSchools.map(s=>`<tr><td style="padding:5px;">${s.school_code}</td><td style="padding:5px;">${escapeHtml(s.school_name)}</td><td style="padding:5px;">${s.school_status}</td><td style="padding:5px;">${escapeHtml(s.principal_name)}</td><td style="padding:5px;">${escapeHtml(s.zones?.zone_name||'')}</td><td style="padding:5px;">${escapeHtml(s.contact_number)}</td><td style="padding:5px;">${escapeHtml(s.email)}</td></tr>`).join('')}</tbody></table>`,'Active',true); }
+
+    // =========================================================================
+    // ADMIN: NOTIFICATIONS MODULE
+    // =========================================================================
+    async function initNotificationsAdminModule(){
+      if(!allSchools.length){
+        const{data}=await dataClient.from('schools').select('id,school_code,school_name').is('deleted_at',null).order('school_code');
+        allSchools = data||[];
+      }
+      renderNotifSchoolsChecklist();
+      const{data:notifs}=await dataClient.from('school_notifications').select('*,schools(school_code,school_name)').order('created_at',{ascending:false}).limit(100);
+      document.getElementById('adminNotifHistoryBody').innerHTML = (notifs||[]).length===0
+        ? '<tr><td colspan="5" class="p-6 text-center text-slate-400">No notifications sent yet.</td></tr>'
+        : (notifs||[]).map(n=>`<tr>
+            <td class="px-4 py-2.5 whitespace-nowrap">${formatPKDateTime(n.created_at)}</td>
+            <td class="px-4 py-2.5">${n.target_type==='ALL'?'<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-semibold">All Schools</span>':`<b>${escapeHtml(n.schools?.school_code||'')}</b> - ${escapeHtml(n.schools?.school_name||'School')}`}</td>
+            <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${n.priority==='Urgent'?'bg-rose-100 text-rose-800':n.priority==='Important'?'bg-amber-100 text-amber-800':'bg-slate-100 text-slate-700'}">${n.priority}</span></td>
+            <td class="px-4 py-2.5"><b>${escapeHtml(n.title)}</b><div class="text-slate-600">${escapeHtml(n.message)}</div></td>
+            <td class="px-4 py-2.5 text-right"><button onclick="deleteAdminNotification('${n.id}')" class="text-rose-600 hover:text-rose-800"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+          </tr>`).join('');
+      lucide?.createIcons();
+    }
+    function onNotifTargetTypeChange(){
+      document.getElementById('notifSchoolsPickerWrap').classList.toggle('hidden', document.getElementById('notifTargetType').value !== 'SELECTED');
+    }
+    function renderNotifSchoolsChecklist(){
+      const q=(document.getElementById('notifSchoolSearch').value||'').toLowerCase().trim();
+      const list=allSchools.filter(s=>s.school_name.toLowerCase().includes(q)||s.school_code.includes(q));
+      document.getElementById('notifSchoolsChecklist').innerHTML=list.map(s=>`<label class="flex items-center gap-2 text-xs p-1.5 rounded border bg-slate-50 cursor-pointer"><input type="checkbox" class="notif-sch-cb" value="${s.id}"/><span><b>${s.school_code}</b> - ${escapeHtml(s.school_name)}</span></label>`).join('');
+    }
+    function toggleAllNotifSchools(v){ document.querySelectorAll('.notif-sch-cb').forEach(c=>c.checked=v); }
+    async function handleSendAdminNotification(e){
+      e.preventDefault();
+      const tType = document.getElementById('notifTargetType').value;
+      const priority = document.getElementById('notifPriority').value;
+      const title = document.getElementById('notifTitle').value.trim();
+      const message = document.getElementById('notifMessage').value.trim();
+
+      let rows = [];
+      if(tType === 'ALL'){
+        rows.push({ title, message, priority, target_type:'ALL', school_id:null, created_by: currentSessionContext.profile.id });
+      } else {
+        const ids = Array.from(document.querySelectorAll('.notif-sch-cb:checked')).map(c=>c.value);
+        if(!ids.length) return showCenterPopup('warning','Select School','Please select at least one school.');
+        rows = ids.map(sid => ({ title, message, priority, target_type:'SINGLE', school_id:sid, created_by: currentSessionContext.profile.id }));
+      }
+
+      showLoader('Sending notification...');
+      try{
+        const{error}=await dataClient.from('school_notifications').insert(rows);
+        if(error) throw error;
+        await logUi('Notifications','INSERT',`Sent "${title}" (${tType})`);
+        document.getElementById('adminNotifForm').reset();
+        onNotifTargetTypeChange();
+        hideLoader();
+        showCenterPopup('success','Notification Sent','Your notification has been delivered.');
+        await initNotificationsAdminModule();
+      }catch(err){ hideLoader(); showCenterPopup('error','Error',sanitizeError(err)); }
+    }
+    async function deleteAdminNotification(id){
+      if(!(await showConfirmPopup('Delete Notification?','Remove this notification?'))) return;
+      await dataClient.from('school_notifications').delete().eq('id',id);
+      await initNotificationsAdminModule();
+    }
+
+    // =========================================================================
+    // SCHOOL PORTAL: NOTIFICATIONS BELL, HEADER PAYMENT STATUS, RENEWAL & HISTORY
+    // =========================================================================
+    async function refreshSchoolNotificationsBadge(){
+      const schId = currentSessionContext?.school?.id;
+      if(!schId || currentSessionContext.is_main_admin) return;
+      try{
+        const[{data:notifs},{data:reads}]=await Promise.all([
+          dataClient.from('school_notifications').select('id').or(`target_type.eq.ALL,school_id.eq.${schId}`),
+          dataClient.from('school_notification_reads').select('notification_id').eq('school_id',schId)
+        ]);
+        const readSet = new Set((reads||[]).map(r=>r.notification_id));
+        const unread = (notifs||[]).filter(n=>!readSet.has(n.id)).length;
+        document.getElementById('schoolBellHeaderBtn').classList.remove('hidden');
+        const badge = document.getElementById('schoolNotifCountBadge');
+        if(unread>0){ badge.textContent=unread; badge.classList.remove('hidden'); }
+        else { badge.classList.add('hidden'); }
+      }catch(_){}
+    }
+
+    async function openSchoolNotificationsModal(){
+      const schId = currentSessionContext?.school?.id;
+      if(!schId) return;
+      document.getElementById('schoolNotificationsModal').classList.remove('hidden');
+      const body = document.getElementById('schoolNotificationsBody');
+      body.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">Loading notifications...</div>';
+      try{
+        const[{data:notifs},{data:reads}]=await Promise.all([
+          dataClient.from('school_notifications').select('*').or(`target_type.eq.ALL,school_id.eq.${schId}`).order('created_at',{ascending:false}),
+          dataClient.from('school_notification_reads').select('notification_id').eq('school_id',schId)
+        ]);
+        const readSet = new Set((reads||[]).map(r=>r.notification_id));
+        const list = notifs||[];
+        if(list.length===0){
+          body.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">No notifications yet.</div>';
+          return;
+        }
+        body.innerHTML = list.map(n => {
+          const isNew = !readSet.has(n.id);
+          return `<div class="p-4 rounded-2xl border ${isNew?'bg-white border-emerald-400 ring-2 ring-emerald-100':'bg-white border-slate-200'} space-y-1.5 shadow-sm">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div class="flex items-center gap-2">
+                ${isNew?'<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">NEW</span>':''}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${n.priority==='Urgent'?'bg-rose-100 text-rose-800':n.priority==='Important'?'bg-amber-100 text-amber-800':'bg-slate-100 text-slate-700'}">${n.priority}</span>
+                <h4 class="font-bold text-xs sm:text-sm text-slate-900">${escapeHtml(n.title)}</h4>
+              </div>
+              <span class="text-[11px] text-slate-400">${formatPKDateTime(n.created_at)}</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(n.message)}</p>
+          </div>`;
+        }).join('');
+
+        // Mark unread notifications as read
+        const unreadRows = list.filter(n=>!readSet.has(n.id)).map(n=>({ notification_id:n.id, school_id:schId }));
+        if(unreadRows.length>0){
+          await dataClient.from('school_notification_reads').upsert(unreadRows, { onConflict:'notification_id,school_id', ignoreDuplicates:true });
+          await refreshSchoolNotificationsBadge();
+        }
+      }catch(_){
+        body.innerHTML = '<div class="text-center text-xs text-rose-600 py-8">Failed to load notifications.</div>';
+      }
+      lucide?.createIcons();
+    }
+
+    async function getCurrentSessionAndSchoolPaymentState(){
+      const schId = currentSessionContext?.school?.id;
+      await loadSportsAndSessionLookups();
+      const curSess = allSessions.find(s=>s.is_current) || allSessions[0] || null;
+      if(!schId || !curSess) return { curSess, cleared:false, receipts:[] };
+
+      const{data:recs}=await dataClient.from('school_receipts').select('*,academic_sessions(session_name)').eq('school_id',schId).order('uploaded_at',{ascending:false});
+      const receipts = recs||[];
+      const curApproved = receipts.some(r => r.status==='Approved' && (r.session_id===curSess.id || (!r.session_id && r.uploaded_at >= curSess.start_date)));
+      const curPending = receipts.find(r => r.status==='Pending' && (r.session_id===curSess.id || !r.session_id));
+      return { curSess, cleared:curApproved, pendingReceipt:curPending, receipts };
+    }
+
+    async function refreshSchoolPaymentHeaderStatus(){
+      const badge = document.getElementById('schoolPayStatusBadge');
+      if(currentSessionContext?.is_main_admin || !currentSessionContext?.school || !registrationStatus?.is_open){
+        badge.classList.add('hidden');
+        return;
+      }
+      const { cleared } = await getCurrentSessionAndSchoolPaymentState();
+      badge.classList.remove('hidden');
+      if(cleared){
+        badge.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-200';
+        badge.innerHTML = '<i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span>Payment Cleared</span>';
+      } else {
+        badge.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 bg-amber-500 text-white shadow-sm ring-2 ring-amber-200 animate-pulse';
+        badge.innerHTML = '<i data-lucide="clock" class="w-3.5 h-3.5"></i><span>Payment Pending</span>';
+      }
+      lucide?.createIcons();
+    }
+
+    async function initSchoolRenewalModule(){
+      const sch = currentSessionContext?.school;
+      if(!sch) return;
+      if(!registrationStatus?.is_open){
+        showCenterPopup('warning','Closed','Renewal is only available during registration dates.');
+        return navigateSection('dashboard');
+      }
+
+      const { curSess, cleared, pendingReceipt } = await getCurrentSessionAndSchoolPaymentState();
+      document.getElementById('renewalSchoolDisplay').value = `${sch.school_name} (ID: ${sch.school_code})`;
+      document.getElementById('renewalRegWindowSub').textContent = `Registration Window: ${formatPKDate(registrationStatus.registration_start_date)} to ${formatPKDate(registrationStatus.registration_end_date)}`;
+
+      const sessSel = document.getElementById('renewalSessionSelect');
+      const activeSessList = allSessions.filter(s => s.is_current || s.is_upcoming);
+      const list = activeSessList.length ? activeSessList : allSessions;
+      sessSel.innerHTML = list.map(s=>`<option value="${s.id}" ${curSess && s.id===curSess.id?'selected':''}>${escapeHtml(s.session_name)}${s.is_current?' (Current Session)':''}</option>`).join('');
+
+      renewalReceiptFile = null;
+      document.getElementById('renewalReceiptFileInput').value = '';
+      document.getElementById('renewalRemarksInput').value = '';
+      document.getElementById('renewalReceiptPreview').classList.add('hidden');
+      document.getElementById('renewalReceiptPlaceholder').classList.remove('hidden');
+
+      const pill = document.getElementById('renewalFormStatusPill');
+      const notice = document.getElementById('renewalExistingNotice');
+      const btn = document.getElementById('renewalSubmitBtn');
+
+      if(cleared){
+        pill.className = 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow';
+        pill.textContent = 'Payment Cleared';
+        notice.className = 'p-3.5 rounded-xl text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800';
+        notice.textContent = `Payment for ${curSess?.session_name || 'Current Session'} is already Cleared & Approved. View details in Renewal History.`;
+        notice.classList.remove('hidden');
+        btn.disabled = true;
+      } else if(pendingReceipt){
+        pill.className = 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-900 shadow';
+        pill.textContent = 'Payment Pending';
+        notice.className = 'p-3.5 rounded-xl text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-900';
+        notice.textContent = 'You already have a Pending receipt submitted for verification. Uploading a new receipt below will submit an updated copy.';
+        notice.classList.remove('hidden');
+        btn.disabled = false;
+      } else {
+        pill.className = 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-rose-600 text-white shadow';
+        pill.textContent = 'Payment Pending';
+        notice.classList.add('hidden');
+        btn.disabled = false;
+      }
+      lucide?.createIcons();
+    }
+
+    function previewRenewalReceipt(e){
+      const f = e.target.files[0];
+      if(!f) return;
+      if(f.size > 3*1024*1024){ e.target.value=''; return showCenterPopup('error','File Too Large','Maximum file size is 3 MB.'); }
+      renewalReceiptFile = f;
+      const img = document.getElementById('renewalReceiptPreview');
+      img.src = URL.createObjectURL(f);
+      img.classList.remove('hidden');
+      document.getElementById('renewalReceiptPlaceholder').classList.add('hidden');
+    }
+
+    async function handleSaveSchoolRenewal(e){
+      e.preventDefault();
+      const sch = currentSessionContext?.school;
+      if(!sch || !renewalReceiptFile) return showCenterPopup('warning','Receipt Required','Please select a receipt image.');
+      const sessionId = document.getElementById('renewalSessionSelect').value;
+      const remarks = document.getElementById('renewalRemarksInput').value.trim() || null;
+
+      showLoader('Uploading renewal receipt...');
+      try{
+        const ext = (renewalReceiptFile.name.split('.').pop() || 'jpg').toLowerCase();
+        const fp = `School Receipts/renewal_${sch.school_code}_${Date.now()}.${ext}`;
+        const { error: ue } = await dataClient.storage.from(APP_CONFIG.storageBucket).upload(fp, renewalReceiptFile, { contentType: renewalReceiptFile.type || 'image/jpeg', upsert: true });
+        if(ue) throw ue;
+        const rUrl = dataClient.storage.from(APP_CONFIG.storageBucket).getPublicUrl(fp).data.publicUrl;
+
+        const { error: iErr } = await dataClient.from('school_receipts').insert({
+          school_id: sch.id,
+          session_id: sessionId,
+          receipt_url: rUrl,
+          receipt_path: fp,
+          status: 'Pending',
+          remarks: remarks
+        });
+        if(iErr) throw iErr;
+
+        await logUi('Renewal','INSERT',`Submitted renewal receipt for session ${sessionId}`);
+        hideLoader();
+        showCenterPopup('success','Receipt Submitted','Your renewal receipt has been submitted and is Pending admin verification.');
+        await refreshSchoolPaymentHeaderStatus();
+        await initSchoolRenewalModule();
+      }catch(err){ hideLoader(); showCenterPopup('error','Upload Failed',sanitizeError(err)); }
+    }
+
+    async function initSchoolRenewalHistoryModule(){
+      const sch = currentSessionContext?.school;
+      if(!sch) return;
+      const{data}=await dataClient.from('school_receipts').select('*,academic_sessions(session_name)').eq('school_id',sch.id).order('uploaded_at',{ascending:false});
+      const list = data||[];
+      document.getElementById('renewalHistoryTableBody').innerHTML = list.length===0
+        ? '<tr><td colspan="6" class="p-8 text-center text-slate-400">No renewal receipts submitted yet.</td></tr>'
+        : list.map((r,i)=>`<tr class="hover:bg-emerald-50/40">
+            <td class="px-4 py-2.5">${i+1}</td>
+            <td class="px-4 py-2.5 font-bold">${escapeHtml(r.academic_sessions?.session_name || 'Initial Registration')}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">${formatPKDateTime(r.uploaded_at)}</td>
+            <td class="px-4 py-2.5"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${r.status==='Approved'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}">${r.status}</span></td>
+            <td class="px-4 py-2.5 text-slate-600">${escapeHtml(r.remarks||'—')}</td>
+            <td class="px-4 py-2.5 text-right"><button type="button" onclick="openReceiptLightbox('${r.receipt_url}')" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold inline-flex items-center gap-1"><i data-lucide="receipt" class="w-3.5 h-3.5"></i>View Receipt</button></td>
+          </tr>`).join('');
+      lucide?.createIcons();
+    }
 
     // USERS & PERMISSIONS
     function switchUserSubTab(t){ ['entry','roles','user_perms'].forEach(k=>{document.getElementById('userSubTab-'+k).classList.toggle('hidden',k!==t);const b=document.getElementById('tabBtn-'+k);b.classList.toggle('psa-btn-primary',k===t);b.classList.toggle('text-slate-600',k!==t);}); }
@@ -1137,7 +1961,18 @@
       document.getElementById('zonesSettingsList').innerHTML=allZones.map(x=>`<div class="py-2 flex justify-between text-xs"><span>${escapeHtml(x.zone_name)}</span><button onclick="deleteZone('${x.id}')" class="text-rose-600">Del</button></div>`).join('');
       document.getElementById('venuesSettingsList').innerHTML=allVenues.map(x=>`<div class="py-2 flex justify-between text-xs"><span>${escapeHtml(x.venue_name)}</span><button onclick="deleteVenue('${x.id}')" class="text-rose-600">Del</button></div>`).join('');
     }
-    async function handleSaveRegSettings(e){ e.preventDefault(); const id=document.getElementById('regSettingId').value, p={registration_start_date:document.getElementById('regStartInput').value,registration_end_date:document.getElementById('regEndInput').value,is_enabled:document.getElementById('regEnabledInput').value==='true'}; try{if(id)await dataClient.from('registration_settings').update(p).eq('id',id);else await dataClient.from('registration_settings').insert(p);await refreshRegistrationStatus();showCenterPopup('success','Saved','Registration dates updated.');}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
+    async function handleSaveRegSettings(e){
+      e.preventDefault();
+      const id=document.getElementById('regSettingId').value, p={registration_start_date:document.getElementById('regStartInput').value,registration_end_date:document.getElementById('regEndInput').value,is_enabled:document.getElementById('regEnabledInput').value==='true'};
+      try{
+        if(id)await dataClient.from('registration_settings').update(p).eq('id',id);
+        else await dataClient.from('registration_settings').insert(p);
+        await refreshRegistrationStatus();
+        renderNavigationMenu();
+        await refreshSchoolPaymentHeaderStatus();
+        showCenterPopup('success','Saved','Registration dates updated.');
+      }catch(err){showCenterPopup('error','Error',sanitizeError(err));}
+    }
     async function handleAddSession(e){ e.preventDefault(); const y=+document.getElementById('newSessionStartYear').value, c=document.getElementById('newSessionCurrent').value==='true', u=document.getElementById('newSessionUpcoming').value==='true'; try{if(c)await dataClient.from('academic_sessions').update({is_current:false}).eq('is_current',true);const{error}=await dataClient.from('academic_sessions').insert({session_name:`${y}-${y+1}`,start_date:`${y}-04-01`,end_date:`${y+1}-03-31`,is_current:c,is_upcoming:u});if(error)throw error;showCenterPopup('success','Added',`Session ${y}-${y+1} added.`);await initSettingsModule();}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
     async function setSessionCurrent(id){ await dataClient.from('academic_sessions').update({is_current:false}).eq('is_current',true); await dataClient.from('academic_sessions').update({is_current:true}).eq('id',id); showCenterPopup('success','Updated','Current session set.'); await initSettingsModule(); }
     async function deleteSessionSafe(id){ try{const{error}=await dataClient.from('academic_sessions').delete().eq('id',id);if(error)throw error;showCenterPopup('success','Deleted','Session deleted.');await initSettingsModule();}catch(err){showCenterPopup('error','Error',sanitizeError(err));} }
@@ -1182,8 +2017,28 @@
       }
       document.getElementById('loginHistoryBody').innerHTML=(ctx.recent_logins||[]).map(r=>`<tr><td class="px-4 py-2">${formatPKDateTime(r.login_at)}</td><td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.login_status==='Success'?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-800'}">${r.login_status}</span></td><td class="px-4 py-2">${escapeHtml(r.browser_info||'')} • ${escapeHtml(r.device_info||'')}</td><td class="px-4 py-2">${r.logout_at?formatPKDateTime(r.logout_at):'Active'}</td></tr>`).join('');
       document.getElementById('authView').classList.add('hidden'); document.getElementById('appView').classList.remove('hidden');
-      await refreshRegistrationStatus(); await navigateSection('dashboard');
+
+      await refreshRegistrationStatus();
+
+      // Header role-specific controls (Admin Pending Approvals vs School Bell & Payment Status)
+      if(ctx.is_main_admin){
+        document.getElementById('adminPendingHeaderBtn').classList.remove('hidden');
+        document.getElementById('schoolBellHeaderBtn').classList.add('hidden');
+        document.getElementById('schoolPayStatusBadge').classList.add('hidden');
+        await refreshAdminPendingApprovalsBadge();
+      } else if(ctx.school){
+        document.getElementById('adminPendingHeaderBtn').classList.add('hidden');
+        await refreshSchoolNotificationsBadge();
+        await refreshSchoolPaymentHeaderStatus();
+      } else {
+        document.getElementById('adminPendingHeaderBtn').classList.add('hidden');
+        document.getElementById('schoolBellHeaderBtn').classList.add('hidden');
+        document.getElementById('schoolPayStatusBadge').classList.add('hidden');
+      }
+
+      await navigateSection('dashboard');
     }
+
     async function initApp(){
       const yr=new Date().getFullYear(); document.getElementById('authFooterYear').textContent=yr; document.getElementById('appFooterYear').textContent=yr;
       setInterval(()=>{const el=document.getElementById('dashPkClock');if(el)el.textContent=formatPKDateTime(new Date());},1000);
